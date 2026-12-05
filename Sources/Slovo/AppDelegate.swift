@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Launching Slovo again (a launcher, Finder, `open`) shows the panel.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        BobukLog.logger("app").notice("reopen, openOnReopen \(self.store.settings.openOnReopen)")
         if store.settings.openOnReopen { panel.show() }
         return false
     }
@@ -83,7 +84,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem?.menu = nil
     }
 
-    @objc private func showPanel() { panel.show() }
+    @objc private func showPanel() {
+        BobukLog.logger("app").notice("menu: Show Slovo")
+        panel.show()
+    }
     @objc private func showSettingsAction() { showSettings() }
 
     private func showSettings() {

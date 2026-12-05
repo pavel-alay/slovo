@@ -16,7 +16,7 @@ Bundle id `by.alay.slovo`. Built on BobukKit, vendored in `Vendor/BobukKit`.
 | Correction | macOS spell checker (NSSpellChecker) in the detected language (EN, PL or RU). Slovo translates the corrected text and shows a "Corrected:" line with the changed words marked. Tab puts the correction into the field; ⌥Return translates what you typed instead. |
 | Dictionary | English only. For a single English word (typed or translated), the detail pane shows its pronunciation and the whole entry. No speech. |
 | Learn | Off by default. When on, ⌘L appends the entry to an Anki-ready CSV; ⌘L again on a saved entry removes it. Settings has "Reveal in Finder". |
-| DeepL key | Entered in Settings, kept in the Keychain. Keys ending in `:fx` use `api-free.deepl.com`, others `api.deepl.com`. |
+| DeepL key | Entered in Settings, saved in `config.json` (mode 600). The Keychain may come back later. Keys ending in `:fx` use `api-free.deepl.com`, others `api.deepl.com`. |
 | Network | The standard URLSession flow, system proxy settings included. |
 | Launch at login | A setting, off by default. |
 
@@ -24,7 +24,7 @@ Bundle id `by.alay.slovo`. Built on BobukKit, vendored in `Vendor/BobukKit`.
 
 Native AppKit menu bar app (`LSUIElement`, no Dock icon) with SwiftUI inside the panel. BobukKit gives the
 panel (`BobukPanel`, `PickerSurfaceView`, `PickerSearchField`, `PickerRow`, `ShortcutFooter`), the Settings
-window (`ChromeWindow`, `HostedWindowController`), `KeychainItem`, `LoginItem`, `GlobalHotkeyCenter`,
+window (`ChromeWindow`, `HostedWindowController`), `LoginItem`, `GlobalHotkeyCenter`,
 `AppPaths` and `JSONFileStore`. Expected footprint: 25-40 MB of memory, no CPU while idle.
 
 Considered and dropped:
@@ -79,7 +79,7 @@ Esc, ⌘W and focus loss close the panel; the text stays for the next open.
 
 - Settings: `~/.config/slovo/config.json` (`AppPaths`, `SLOVO_CONFIG` overrides it for tests and manual checks).
 - Learn list: `~/.config/slovo/learn.csv`.
-- DeepL key: Keychain item `by.alay.slovo` / `deepl`.
+- DeepL key: in `config.json` (`deepLKey`), the file readable by the user only.
 
 ## Errors
 

@@ -31,6 +31,8 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
     public var learnEnabled = false
     public var learnFront = LearnFront.english
     public var launchAtLogin = false
+    /// The DeepL API key. The file is written readable by the user only.
+    public var deepLKey = ""
 
     public init() {}
 
@@ -46,5 +48,6 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
         learnEnabled = try c.decodeIfPresent(Bool.self, forKey: .learnEnabled) ?? d.learnEnabled
         learnFront = try c.decodeIfPresent(LearnFront.self, forKey: .learnFront) ?? d.learnFront
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? d.launchAtLogin
+        deepLKey = try c.decodeIfPresent(String.self, forKey: .deepLKey) ?? d.deepLKey
     }
 }

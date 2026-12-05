@@ -1,7 +1,6 @@
-// The settings file, the DeepL key in the Keychain and the learn list.
+// The settings file (with the DeepL key) and the learn list.
 import AppKit
 import BobukCore
-import BobukSystem
 import SlovoCore
 
 @MainActor
@@ -15,16 +14,13 @@ final class SettingsStore: ObservableObject {
             onChange?(oldValue)
         }
     }
-    @Published private(set) var deepLKey: String
+    var deepLKey: String { settings.deepLKey }
     /// Why the settings file cannot be used, shown in Settings.
     @Published private(set) var problem: String?
     @Published private(set) var learnedFronts: Set<String> = []
     var onChange: ((SlovoSettings) -> Void)?
 
     private let store: JSONFileStore<SlovoSettings>
-    /// A run with SLOVO_CONFIG must not touch the real key.
-    private let keychain = KeychainItem(service: "by.alay.slovo",
-                                        account: SettingsStore.paths.isIsolated ? "deepl-check" : "deepl")
     let learnURL: URL
 
     init() {
@@ -37,23 +33,18 @@ final class SettingsStore: ObservableObject {
             settings = SlovoSettings()
             problem = error.localizedDescription
         }
-        deepLKey = (try? keychain.read()).flatMap { $0.map { String(decoding: $0, as: UTF8.self) } } ?? ""
         learnedFronts = LearnCSV.fronts(in: readLearn())
     }
 
     func setDeepLKey(_ key: String) {
-        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            if trimmed.isEmpty { try keychain.delete() } else { try keychain.write(Data(trimmed.utf8)) }
-            deepLKey = trimmed
-        } catch {
-            problem = "The key was not saved: \(error.localizedDescription)"
-        }
+        settings.deepLKey = key.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func save() {
         do {
             try store.save(settings)
+            // The file holds the DeepL key: readable by the user only.
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: store.url.path)
             problem = nil
         } catch {
             problem = error.localizedDescription

@@ -17,6 +17,7 @@ final class TranslatorPanel {
     private var hosting: NSHostingView<TranslatorView>?
     private var focusToken = 0
     private var changes: AnyCancellable?
+    private let log = BobukLog.logger("panel")
     var openSettings: () -> Void = {}
 
     init(store: SettingsStore, theme: ThemeStore) {
@@ -37,6 +38,7 @@ final class TranslatorPanel {
         panel.place(size: size, anchor: .upper())
         panel.makeKeyAndOrderFront(nil)
         refit()
+        log.notice("show: frame \(NSStringFromRect(panel.frame), privacy: .public) key \(panel.isKeyWindow) active \(NSApp.isActive)")
     }
 
     func close() { panel?.orderOut(nil) }
@@ -46,10 +48,12 @@ final class TranslatorPanel {
     private func makePanel() -> BobukPanel {
         let panel = BobukPanel(kind: .launcher)
         panel.bindTheme(theme)
-        panel.onDismiss = { [weak self] _ in self?.close() }
+        panel.onDismiss = { [weak self] reason in
+            self?.log.notice("dismiss: \(String(describing: reason), privacy: .public) key window \(NSApp.keyWindow?.title ?? "none", privacy: .public)")
+            self?.close()
+        }
         panel.onCommandKey = { [weak self] event, command in self?.commandKey(event, command) ?? false }
         let hosting = NSHostingView(rootView: view())
-        hosting.sizingOptions = []
         panel.contentView = hosting
         self.panel = panel
         self.hosting = hosting
