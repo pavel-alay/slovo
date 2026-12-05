@@ -141,7 +141,9 @@ languages that get entries (`"dictionaries": ["EN", "PL", "RU"]` in `config.json
 
 ### 6. Synonyms
 
-When the English row holds one word, each row shows up to six synonyms after its text (`≈ …`):
+When the English row holds one word, each row shows up to six synonyms after its text (`≈ …`). When one typed
+word becomes an English phrase ("теряем" → "we lose"), the synonyms are those of the phrase's only content word, in
+its dictionary form ("lose"); a phrase with more than one ("a big house") gets none.
 
 - English: the first sense of the word in Oxford American Writer's Thesaurus (or Oxford Thesaurus of
   English), single words first. Labelled synonyms (informal, archaic, Brit. …) and names are left out.

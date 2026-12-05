@@ -195,6 +195,15 @@ import BobukCore
         #expect(String(decoding: r.httpBody ?? Data(), as: UTF8.self).hasSuffix("&context=a%20b"))
     }
 
+    @Test func headwordOfAPhrase() {
+        #expect(Synonyms.headword(of: "we lose") == "lose")
+        #expect(Synonyms.headword(of: "I'm losing") == "lose")
+        #expect(Synonyms.headword(of: "they forgot") == "forget")
+        #expect(Synonyms.headword(of: "the cat") == "cat")
+        #expect(Synonyms.headword(of: "a big house") == nil)
+        #expect(Synonyms.headword(of: "to run away") == nil)
+    }
+
     @Test func untranslatedSynonymsAreDropped() {
         #expect(Synonyms.translatedOnly(sources: ["dart", "rush", "Get"], translations: ["мчаться", "rush", "get"]) == ["мчаться"])
     }

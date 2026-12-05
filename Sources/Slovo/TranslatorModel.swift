@@ -224,17 +224,28 @@ final class TranslatorModel: ObservableObject {
         entries = found
     }
 
+    /// The English word to find synonyms of: the English row's one word or, when the typed word became a phrase
+    /// ("теряем" → "we lose"), the phrase's one content word ("lose").
+    private func synonymWord() -> String? {
+        guard let englishRow = rows.first(where: { $0.language == .en }) else { return nil }
+        if let word = oneWord(englishRow) { return word }
+        guard englishRow.state == .done, let typed = rows.first(where: { $0.state == .typed }), oneWord(typed) != nil
+        else { return nil }
+        return Synonyms.headword(of: englishRow.text)
+    }
+
     /// English synonyms from the thesaurus at once; Polish and Russian ones are DeepL's translations of them.
     private func findSynonyms(key: String) async {
-        guard settings.settings.synonyms, let englishRow = rows.first(where: { $0.language == .en }),
-              let english = oneWord(englishRow) else { return synonyms = [:] }
+        guard settings.settings.synonyms, let english = synonymWord() else { return synonyms = [:] }
         let base = DictionaryService.synonyms(of: english.lowercased())
         guard !base.isEmpty else { return synonyms = [:] }
         var found: [Language: [String]] = [.en: base]
         synonyms = found
         let client = settings.settings.translationEngine
         let cache = synonymCache
-        let context = Synonyms.context(word: english, body: entries[.en]?.body)
+        let body = entries[.en]?.body
+            ?? DictionaryService.entry(for: english.lowercased(), language: .en, pronunciation: settings.settings.pronunciation)?.body
+        let context = Synonyms.context(word: english, body: body)
         async let polish = Self.translated(base, to: .pl, word: english, context: context, client: client, key: key, cache: cache)
         async let russian = Self.translated(base, to: .ru, word: english, context: context, client: client, key: key, cache: cache)
         let results = await [(Language.pl, polish), (Language.ru, russian)]

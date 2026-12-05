@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 /// Synonyms of one word. English ones come from a macOS thesaurus; Polish and Russian ones are DeepL's
 /// translations of the English synonyms (macOS has no thesaurus for them).
@@ -32,6 +33,28 @@ public enum Synonyms {
         let usable = items.filter { !$0.contains("(") && $0.first?.isUppercase == false && $0.split(separator: " ").count <= 3 }
         let words = usable.filter { !$0.contains(" ") }
         return distinct(words + usable.filter { $0.contains(" ") }, excluding: word, limit: limit)
+    }
+
+    private static let auxiliaries: Set<String> = ["be", "have", "do", "will", "shall", "would", "should", "can",
+                                                    "could", "may", "might", "must"]
+
+    /// The one content word of a short English phrase, as its dictionary form: "we lose" → "lose",
+    /// "I'm losing" → "lose". Nil when the phrase has no content word or more than one ("a big house").
+    /// For a one-word source whose English translation is a phrase.
+    public static func headword(of phrase: String) -> String? {
+        let tagger = NLTagger(tagSchemes: [.lexicalClass, .lemma])
+        tagger.string = phrase
+        var found: [String] = []
+        let content: Set<NLTag> = [.noun, .verb, .adjective, .adverb]
+        tagger.enumerateTags(in: phrase.startIndex..<phrase.endIndex, unit: .word, scheme: .lexicalClass,
+                             options: [.omitWhitespace, .omitPunctuation]) { tag, range in
+            guard let tag, content.contains(tag) else { return true }
+            let lemma = (tagger.tag(at: range.lowerBound, unit: .word, scheme: .lemma).0?.rawValue ?? String(phrase[range]))
+                .lowercased()
+            if !auxiliaries.contains(lemma) { found.append(lemma) }
+            return true
+        }
+        return found.count == 1 ? found[0] : nil
     }
 
     /// DeepL's context for the synonyms of `word`. Alone, "delivery" (of "pronunciation") becomes "dostawa"
