@@ -36,7 +36,8 @@ struct TranslatorView: View {
                 .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
             Divider()
             if let layoutFix = model.layoutFix {
-                suggestionLine(label: "Layout: ", segments: [Correction.Segment(layoutFix, changed: true)])
+                suggestionLine(label: model.correction == nil ? "Layout: " : "Layout, corrected: ",
+                               segments: model.correction?.segments ?? [Correction.Segment(layoutFix, changed: true)])
             } else if let correction = model.correction {
                 suggestionLine(label: "Corrected: ", segments: correction.segments)
             }

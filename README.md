@@ -50,6 +50,11 @@ without its statistical models.
 - **Other words** are typed again on every other enabled layout: same keys, same Shift and Option.
   The first result the spell checker knows replaces the word. Case comes along with Shift:
   "Ghbdtn" becomes "Привет".
+- **Typos on the wrong layout.** When no result is a known word, the result nearest to one of the spell
+  checker's suggestions is taken: at most one edit per five letters (at least one), and only when the word
+  as typed is further from its own suggestions. "зкштщгтсшфешщт" becomes "prinounciation", and step 3
+  corrects it to "pronunciation". A typo typed on the right layout ("превет", "recieve") stays for step 3.
+  Words shorter than four letters need an exact match.
 - **Punctuation keys** are letters on some layouts ("," is "б" on ЙЦУКЕН). Inside a word they are
   always typed again ("k.,jdm" → "любовь"). At the start or end of a word they change only into a
   letter, and only when that gives a known word: "Ghbdtn," → "Привет,", "[jhjij." → "хорошо.",
@@ -57,8 +62,8 @@ without its statistical models.
 - **One-letter words** change only when a longer word in the same text changed, so "z" alone stays
   but "z nt,z k.,k." becomes "я тебя люблю" on ЙЦУКЕН.
 
-When a word changes, the panel shows a "Layout:" line and Slovo works with the fixed text. ⇥ puts it into
-the field; ⌥↩ translates what you typed.
+When a word changes, the panel shows a "Layout:" line ("Layout, corrected:" when step 3 also changed
+something) and Slovo works with the fixed text. ⇥ puts it into the field; ⌥↩ translates what you typed.
 
 ### 2. Source language
 
@@ -78,7 +83,8 @@ words that are the same in two languages ("kot", "most").
 The macOS spell checker (`NSSpellChecker`) checks the text in the guessed language and replaces each
 misspelled word with its best guess. When anything changes, the panel shows a "Corrected:" line with the
 changed words marked, and Slovo translates the corrected text. ⇥ puts the correction into the field;
-⌥↩ translates what you typed. A layout fix takes the place of the correction: both are not shown at once.
+⌥↩ translates what you typed. After a layout fix the spelling is checked on the fixed text, and the
+line reads "Layout, corrected:".
 
 ### 4. DeepL
 

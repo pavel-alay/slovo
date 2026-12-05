@@ -72,9 +72,9 @@ final class TranslatorModel: ObservableObject {
         translateNow()
     }
 
-    /// Tab: the layout fix, or else the correction, goes into the field.
+    /// Tab: the corrected text (of the layout fix, when there is one) goes into the field.
     func takeCorrection() {
-        if let layoutFix { text = layoutFix } else if let correction { text = correction.text }
+        if let correction { text = correction.text } else if let layoutFix { text = layoutFix }
     }
 
     func translateNow(asTyped: Bool = false) {
@@ -115,7 +115,8 @@ final class TranslatorModel: ObservableObject {
         let typed = layoutFix ?? raw
         let source = forcedSource ?? hint ?? LanguageGuess.guess(typed)
         let fixed = SpellService.correct(typed, language: source)
-        correction = !asTyped && layoutFix == nil && fixed.isChanged ? fixed : nil
+        // A layout fix can still hold typos ("prinounciation"): the correction goes on top of it.
+        correction = !asTyped && fixed.isChanged ? fixed : nil
         let input = correction?.text ?? typed
         problem = nil
         let key = settings.deepLKey

@@ -184,6 +184,19 @@ import Testing
         #expect(fix("hello world") == nil)
     }
 
+    @Test func typosOnTheWrongLayout() {
+        // "pronunciation" misspelled while ЙЦУКЕН was active; the toy checker suggests the right word.
+        let guesses: (String) -> [String] = { $0.lowercased() == "prinounciation" ? ["pronunciation"]
+                                                : $0.lowercased() == "превет" ? ["привет"] : [] }
+        let fix = { (text: String) in
+            LayoutFix.fix(text, keymaps: [Self.us, Self.russian], isWord: { Self.words.contains($0.lowercased()) }, guesses: guesses)
+        }
+        #expect(fix("зкштщгтсшфешщт") == "prinounciation")
+        #expect(fix("превет") == nil)  // a typo in the right layout stays
+        #expect(fix("ащщифк") == nil)  // "foobar": no correction near it
+        #expect(LayoutFix.editDistance("prinounciation", "pronunciation") == 2)
+    }
+
     @Test func onlyWrongWordsChange() {
         #expect(fix("send ghbdtn") == "send привет")
         #expect(fix("zażółć") == nil)

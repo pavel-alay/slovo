@@ -40,16 +40,19 @@ public struct Keymap: Sendable {
 /// Words typed with the wrong keyboard layout ("ghbdtn" meant "привет" on ЙЦУКЕН, "ыфафкш" meant "safari").
 /// Word by word, like keyswitch's base detector: a word the spell checker knows, or one that looks
 /// technical (digits, `_`, `@`, `/`, camelCase, ABBREVIATION), stays. Another word is re-typed on each
-/// other layout and taken when the spell checker knows the result. One-letter words follow the others.
+/// other layout and taken when the spell checker knows the result, or else when the result is a typo of a
+/// known word and the word as typed is not. One-letter words follow the others.
 public enum LayoutFix {
-    /// The fixed text, or nil when no word changes. `isWord` asks the spell checker about one word.
-    public static func fix(_ text: String, keymaps: [Keymap], isWord: (String) -> Bool) -> String? {
+    /// The fixed text, or nil when no word changes. `isWord` asks the spell checker about one word;
+    /// `guesses` gives its corrections of a misspelled word.
+    public static func fix(_ text: String, keymaps: [Keymap], isWord: (String) -> Bool,
+                           guesses: (String) -> [String] = { _ in [] }) -> String? {
         guard keymaps.count > 1 else { return nil }
         var parts = runs(of: text)
         var changedLong = false
         var short: [(Int, String)] = []
         for (index, part) in parts.enumerated() where !part.first!.isWhitespace {
-            guard let retyped = retype(part, keymaps: keymaps, isWord: isWord) else { continue }
+            guard let retyped = retype(part, keymaps: keymaps, isWord: isWord, guesses: guesses) else { continue }
             if part.filter(\.isLetter).count > 1 {
                 parts[index] = retyped
                 changedLong = true
@@ -62,10 +65,31 @@ public enum LayoutFix {
         return parts.joined()
     }
 
-    static func retype(_ word: String, keymaps: [Keymap], isWord: (String) -> Bool) -> String? {
+    static func retype(_ word: String, keymaps: [Keymap], isWord: (String) -> Bool,
+                       guesses: (String) -> [String]) -> String? {
+        let typed = core(word)
+        guard !typed.isEmpty, !isTechnical(word), !isWord(typed) else { return nil }
+        let options = variants(of: word, keymaps: keymaps)
+        if let known = options.first(where: { isWord(core($0)) }) { return known }
+        // A typo on the wrong layout ("зкштщгтсшфешщт" is "prinounciation"): the variant nearest to a
+        // correction, when nearer than the word as typed is to its own (then it is a typo, not a layout).
+        guard typed.count >= 4 else { return nil }
+        var best = distanceToGuess(typed, guesses) ?? Int.max
+        var found: String?
+        for option in options {
+            guard let distance = distanceToGuess(core(option), guesses), distance < best else { continue }
+            best = distance
+            found = option
+        }
+        return found
+    }
+
+    /// Every distinct re-typing of the word on the other layouts.
+    static func variants(of word: String, keymaps: [Keymap]) -> [String] {
         let characters = Array(word)
-        guard let first = characters.firstIndex(where: \.isLetter), let last = characters.lastIndex(where: \.isLetter),
-              !isTechnical(word), !isWord(core(word)) else { return nil }
+        guard let first = characters.firstIndex(where: \.isLetter), let last = characters.lastIndex(where: \.isLetter)
+        else { return [] }
+        var found: [String] = []
         for from in keymaps where characters.allSatisfy({ !$0.isLetter || from.has($0) }) {
             for to in keymaps where to.id != from.id {
                 let converted = characters.map { to.character(typing: $0, from: from) ?? $0 }
@@ -79,11 +103,33 @@ public enum LayoutFix {
                         return edge && converted[index].isLetter ? converted[index] : characters[index]
                     })
                     let candidate = core(result)
-                    if !candidate.isEmpty, candidate.allSatisfy(\.isLetter), isWord(candidate) { return result }
+                    if !candidate.isEmpty, candidate.allSatisfy(\.isLetter), !found.contains(result) { found.append(result) }
                 }
             }
         }
-        return nil
+        return found
+    }
+
+    /// Edits from the word to its nearest correction, when that is a typo's worth: one per five letters, at least one.
+    static func distanceToGuess(_ word: String, _ guesses: (String) -> [String]) -> Int? {
+        let lower = word.lowercased()
+        let nearest = guesses(word).map { editDistance(lower, $0.lowercased()) }.min()
+        guard let nearest, nearest <= max(1, word.count / 5) else { return nil }
+        return nearest
+    }
+
+    static func editDistance(_ a: String, _ b: String) -> Int {
+        let a = Array(a), b = Array(b)
+        guard !a.isEmpty, !b.isEmpty else { return max(a.count, b.count) }
+        var previous = Array(0...b.count)
+        for i in 1...a.count {
+            var current = [i] + Array(repeating: 0, count: b.count)
+            for j in 1...b.count {
+                current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
+            }
+            previous = current
+        }
+        return previous[b.count]
     }
 
     /// The word without punctuation around it.

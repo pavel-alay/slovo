@@ -35,19 +35,31 @@ enum SpellService {
         return Correction.apply(found, to: text)
     }
 
-    /// True when the spell checker knows the word: Russian for Cyrillic, English or Polish otherwise.
+    /// Russian for Cyrillic words, English and Polish for the others.
+    private static func languages(of word: String) -> [Language] {
+        word.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) } ? [.ru] : [.en, .pl]
+    }
+
+    /// True when the spell checker knows the word.
     static func isWord(_ word: String) -> Bool {
-        let cyrillic = word.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) }
-        let languages: [Language] = cyrillic ? [.ru] : [.en, .pl]
-        return languages.contains { language in
+        languages(of: word).contains { language in
             NSSpellChecker.shared.checkSpelling(of: word, startingAt: 0, language: language.spellCode, wrap: false,
                                                 inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
         }
     }
 
+    /// The spell checker's corrections of a misspelled word.
+    static func guesses(_ word: String) -> [String] {
+        let range = NSRange(location: 0, length: (word as NSString).length)
+        return languages(of: word).flatMap { language in
+            NSSpellChecker.shared.guesses(forWordRange: range, in: word, language: language.spellCode,
+                                          inSpellDocumentWithTag: 0) ?? []
+        }
+    }
+
     /// The text with words typed on the wrong keyboard layout re-typed, when there are any.
     static func layoutFix(_ text: String) -> String? {
-        LayoutFix.fix(text, keymaps: KeyboardLayouts.enabled, isWord: isWord)
+        LayoutFix.fix(text, keymaps: KeyboardLayouts.enabled, isWord: isWord, guesses: guesses)
     }
 }
 
