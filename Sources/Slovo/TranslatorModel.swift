@@ -188,15 +188,21 @@ final class TranslatorModel: ObservableObject {
         let client = settings.settings.translationEngine
         return await withTaskGroup(of: (Language, Result<DeepL.Translation, Error>).self) { group in
             for language in languages {
-                group.addTask {
-                    do { return (language, .success(try await client.translate(text, to: language, from: source, key: key))) }
-                    catch { return (language, .failure(error)) }
-                }
+                group.addTask { await Self.translation(text, to: language, from: source, key: key, client: client) }
             }
             var all: [(Language, Result<DeepL.Translation, Error>)] = []
             for await result in group { all.append(result) }
             return all
         }
+    }
+
+    /// One child task's work, kept out of the closure: with Swift 6.4.2's optimizer (release only), the inline
+    /// closure capturing an `any TranslationEngine` tagged every result with the first language, so the PL
+    /// translation landed in the EN row and the PL row kept loading.
+    private static func translation(_ text: String, to language: Language, from source: Language?, key: String,
+                                    client: any TranslationEngine) async -> (Language, Result<DeepL.Translation, Error>) {
+        do { return (language, .success(try await client.translate(text, to: language, from: source, key: key))) }
+        catch { return (language, .failure(error)) }
     }
 
     /// The row's text when it is one word (translated or typed).
