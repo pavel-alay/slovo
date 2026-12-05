@@ -23,11 +23,16 @@ public enum DeepL {
     }
 
     public static func request(text: String, target: Language, source: Language?, key: String) -> URLRequest {
+        request(texts: [text], target: target, source: source, key: key)
+    }
+
+    /// Several texts in one request (DeepL takes up to 50); the answer keeps their order.
+    public static func request(texts: [String], target: Language, source: Language?, key: String) -> URLRequest {
         var request = URLRequest(url: URL(string: "https://\(host(forKey: key))/v2/translate")!)
         request.httpMethod = "POST"
         request.setValue("DeepL-Auth-Key \(key)", forHTTPHeaderField: "Authorization")
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        var fields = [("text", text), ("target_lang", target.deepLTarget)]
+        var fields = texts.map { ("text", $0) } + [("target_lang", target.deepLTarget)]
         if let source { fields.append(("source_lang", source.rawValue)) }
         request.httpBody = Data(fields.map { "\(encode($0.0))=\(encode($0.1))" }.joined(separator: "&").utf8)
         request.timeoutInterval = 15
@@ -35,6 +40,11 @@ public enum DeepL {
     }
 
     public static func decode(_ data: Data) throws -> Translation {
+        guard let first = try decodeAll(data).first else { throw Failure("DeepL: unexpected answer") }
+        return first
+    }
+
+    public static func decodeAll(_ data: Data) throws -> [Translation] {
         struct Body: Decodable {
             struct Item: Decodable {
                 var text: String
@@ -42,10 +52,10 @@ public enum DeepL {
             }
             var translations: [Item]
         }
-        guard let item = (try? JSONDecoder().decode(Body.self, from: data))?.translations.first else {
+        guard let items = (try? JSONDecoder().decode(Body.self, from: data))?.translations, !items.isEmpty else {
             throw Failure("DeepL: unexpected answer")
         }
-        return Translation(text: item.text, detected: item.detected_source_language.flatMap(Language.init(deepL:)))
+        return items.map { Translation(text: $0.text, detected: $0.detected_source_language.flatMap(Language.init(deepL:))) }
     }
 
     /// A short message for a status outside 200–299.

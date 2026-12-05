@@ -110,7 +110,10 @@ struct TranslatorView: View {
                 case .loading where row.text.isEmpty:
                     ProgressView().controlSize(.small)
                 default:
-                    Text(row.text).font(.system(size: 13)).lineLimit(1).truncationMode(.tail)
+                    // Synonyms on the same line, so a row keeps its height.
+                    (Text(row.text).font(.system(size: 13))
+                        + Text(synonymText(row.language)).font(.system(size: 12)).foregroundColor(muted))
+                        .lineLimit(1).truncationMode(.tail)
                         .opacity(row.state == .loading ? 0.45 : 1)
                 }
                 Spacer(minLength: 0)
@@ -128,6 +131,11 @@ struct TranslatorView: View {
         .onTapGesture { model.selected = row.language }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(row.language == model.selected ? .isSelected : [])
+    }
+
+    private func synonymText(_ language: Language) -> String {
+        guard let list = model.synonyms[language], !list.isEmpty else { return "" }
+        return "   ≈ " + list.joined(separator: ", ")
     }
 
     private func isLearned(_ row: TranslatorModel.Row) -> Bool {

@@ -151,6 +151,28 @@ import BobukCore
     }
 }
 
+@Suite struct SynonymTests {
+    // Real entry text from Oxford American Writer's Thesaurus on macOS 27.
+    @Test func firstSenseOfAThesaurusEntry() {
+        let receive = "receive verb 1 Tony received his award at a gala lunch in Washington, D.C. | they received $650 in damages. be given, be presented with, be awarded, collect, accept, have conferred on one; get, obtain, gain; informal cop. ANTONYMS give, present. 2 she received a letter. be sent, be in receipt of."
+        #expect(Synonyms.parse(receive, word: "receive") == ["collect", "accept", "get", "obtain", "gain", "be given"])
+        let big = "big adjective 1 a big yard | big buildings. large, sizeable, of considerable size, substantial, good-size(d), great; informal whopping. 2 a big man. well built."
+        #expect(Synonyms.parse(big, word: "big", limit: 10) == ["large", "sizeable", "substantial", "great", "of considerable size"])
+    }
+
+    @Test func distinctKeepsOrder() {
+        #expect(Synonyms.distinct(["otrzymać", "Otrzymać", "dostać", "receive", "", "odebrać."], excluding: "RECEIVE", limit: 5)
+                == ["otrzymać", "dostać", "odebrać"])
+    }
+
+    @Test func severalTextsInOneRequest() throws {
+        let r = DeepL.request(texts: ["get", "obtain"], target: .pl, source: .en, key: "k:fx")
+        #expect(String(decoding: try #require(r.httpBody), as: UTF8.self) == "text=get&text=obtain&target_lang=PL&source_lang=EN")
+        let all = try DeepL.decodeAll(Data(#"{"translations":[{"text":"dostać"},{"text":"uzyskać"}]}"#.utf8))
+        #expect(all.map(\.text) == ["dostać", "uzyskać"])
+    }
+}
+
 @Suite struct ThemeSettingsTests {
     @Test func defaultsAndRoundTrip() throws {
         let s = SlovoSettings()

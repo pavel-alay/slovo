@@ -12,6 +12,15 @@ struct DeepLClient: Sendable {
         guard (200..<300).contains(status) else { throw DeepL.failure(status: status, body: data) }
         return try DeepL.decode(data)
     }
+
+    /// Several texts in one request, answers in their order.
+    func translate(_ texts: [String], to target: Language, from source: Language?, key: String) async throws -> [String] {
+        let request = DeepL.request(texts: texts, target: target, source: source, key: key)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw DeepL.failure(status: status, body: data) }
+        return try DeepL.decodeAll(data).map(\.text)
+    }
 }
 
 @MainActor
@@ -88,6 +97,18 @@ enum DictionaryService {
         guard !found, language == .en,
               let text = DCSCopyTextDefinition(nil, word as CFString, range)?.takeRetainedValue() as String? else { return nil }
         return DictionaryEntry.parse(text, word: word)
+    }
+
+    /// English synonyms of the word's first sense, from the first thesaurus that knows it.
+    static func synonyms(of word: String) -> [String] {
+        let range = CFRange(location: 0, length: (word as NSString).length)
+        for name in Synonyms.thesauri {
+            guard let thesaurus = dictionary(named: name),
+                  let text = DCSCopyTextDefinition(unsafeBitCast(thesaurus, to: DCSDictionary.self), word as CFString, range)?
+                      .takeRetainedValue() as String? else { continue }
+            return Synonyms.parse(text, word: word)
+        }
+        return []
     }
 
     /// True when the British dictionary answers, i.e. it is downloaded in Dictionary.app.

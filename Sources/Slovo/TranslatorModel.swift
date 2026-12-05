@@ -24,6 +24,8 @@ final class TranslatorModel: ObservableObject {
     @Published private(set) var source: Language = .en
     /// Set by ⌘1/⌘2/⌘3; cleared with the field.
     @Published private(set) var forcedSource: Language?
+    /// Synonyms of rows that hold one word, shown after their text.
+    @Published private(set) var synonyms: [Language: [String]] = [:]
     /// Dictionary entries of rows that hold one word.
     @Published private(set) var entries: [Language: DictionaryEntry] = [:]
     @Published private(set) var problem: Problem?
@@ -33,6 +35,8 @@ final class TranslatorModel: ObservableObject {
     let settings: SettingsStore
     private let client = DeepLClient()
     private var task: Task<Void, Never>?
+    /// DeepL's synonyms by "PL:receive", so retyping a word costs no quota.
+    private var synonymCache: [String: [String]] = [:]
 
     init(settings: SettingsStore) { self.settings = settings }
 
@@ -102,6 +106,7 @@ final class TranslatorModel: ObservableObject {
         correction = nil
         layoutFix = nil
         entries = [:]
+        synonyms = [:]
         problem = nil
         detailFlipped = false
     }
@@ -139,6 +144,7 @@ final class TranslatorModel: ObservableObject {
             problem = .other(error.localizedDescription)
         }
         lookUp()
+        await findSynonyms(key: key)
     }
 
     private func targets(_ source: Language) -> [Language] { Language.allCases.filter { $0 != source } }
@@ -182,15 +188,51 @@ final class TranslatorModel: ObservableObject {
         }
     }
 
+    /// The row's text when it is one word (translated or typed).
+    private func oneWord(_ row: Row) -> String? {
+        guard row.state == .done || row.state == .typed else { return nil }
+        let word = row.text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        guard !word.isEmpty, !word.contains(" "), word.count <= 40 else { return nil }
+        return word
+    }
+
     /// The dictionary entry of each row that holds one word, from a dictionary of its language.
     private func lookUp() {
         var found: [Language: DictionaryEntry] = [:]
-        for row in rows where row.state == .done || row.state == .typed {
-            let word = row.text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-            guard !word.isEmpty, !word.contains(" "), word.count <= 40 else { continue }
+        for row in rows {
+            guard let word = oneWord(row) else { continue }
             found[row.language] = DictionaryService.entry(for: word.lowercased(), language: row.language,
                                                           pronunciation: settings.settings.pronunciation)
         }
         entries = found
+    }
+
+    /// English synonyms from the thesaurus at once; Polish and Russian ones are DeepL's translations of them.
+    private func findSynonyms(key: String) async {
+        guard settings.settings.synonyms, let englishRow = rows.first(where: { $0.language == .en }),
+              let english = oneWord(englishRow) else { return synonyms = [:] }
+        let base = DictionaryService.synonyms(of: english.lowercased())
+        guard !base.isEmpty else { return synonyms = [:] }
+        var found: [Language: [String]] = [.en: base]
+        synonyms = found
+        let client = client
+        let cache = synonymCache
+        async let polish = Self.translated(base, to: .pl, word: english, client: client, key: key, cache: cache)
+        async let russian = Self.translated(base, to: .ru, word: english, client: client, key: key, cache: cache)
+        let results = await [(Language.pl, polish), (Language.ru, russian)]
+        guard !Task.isCancelled else { return }
+        for (language, list) in results {
+            guard let list, let row = rows.first(where: { $0.language == language }) else { continue }
+            synonymCache["\(language.rawValue):\(english.lowercased())"] = list
+            found[language] = Synonyms.distinct(list, excluding: row.text, limit: 6)
+        }
+        synonyms = found
+    }
+
+    /// DeepL's translations of the English synonyms, nil when the request fails.
+    private static func translated(_ base: [String], to language: Language, word: String, client: DeepLClient,
+                                   key: String, cache: [String: [String]]) async -> [String]? {
+        if let hit = cache["\(language.rawValue):\(word.lowercased())"] { return hit }
+        return try? await client.translate(base, to: language, from: .en, key: key)
     }
 }

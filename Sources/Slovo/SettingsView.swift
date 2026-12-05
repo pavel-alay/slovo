@@ -58,6 +58,8 @@ struct SettingsView: View {
                 }
             }
             Section("Dictionary") {
+                Toggle("Synonyms of one word (English thesaurus; Polish and Russian through DeepL)",
+                       isOn: $store.settings.synonyms)
                 Picker("Pronunciation", selection: $store.settings.pronunciation) {
                     Text("American respelling").tag(SlovoSettings.Pronunciation.american)
                     Text("British IPA").tag(SlovoSettings.Pronunciation.british)

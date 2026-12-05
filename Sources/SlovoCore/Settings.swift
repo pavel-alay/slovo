@@ -41,6 +41,8 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
     public var deepLKey = ""
     /// When the panel opens after being closed this long, the field starts empty. 0: never.
     public var forgetAfterMinutes = 15
+    /// Synonyms next to one-word rows: English from the thesaurus, Polish and Russian through DeepL.
+    public var synonyms = true
     public var appearance = Appearance.system
     /// BobukKit's `ThemePaletteConfig`: `{"light": {"preset": "amber", "panel": "#…", "accent": "#…", …}, "dark": {…}}`.
     /// Settings › Appearance writes it; an invalid side falls back to Amber.
@@ -68,6 +70,7 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? d.launchAtLogin
         deepLKey = try c.decodeIfPresent(String.self, forKey: .deepLKey) ?? d.deepLKey
         forgetAfterMinutes = max(0, try c.decodeIfPresent(Int.self, forKey: .forgetAfterMinutes) ?? d.forgetAfterMinutes)
+        synonyms = try c.decodeIfPresent(Bool.self, forKey: .synonyms) ?? d.synonyms
         // A hand-edited theme that does not decode costs only the theme, not the whole file.
         appearance = (try? c.decodeIfPresent(Appearance.self, forKey: .appearance)) ?? d.appearance
         theme = (try? c.decodeIfPresent(ThemePaletteConfig.self, forKey: .theme)) ?? d.theme
