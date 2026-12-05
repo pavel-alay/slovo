@@ -21,6 +21,8 @@ final class TranslatorPanel {
     private let log = BobukLog.logger("panel")
     /// When the panel was last closed, for `forgetAfterMinutes`.
     private var closedAt: Date?
+    /// When a click (button still down) made Slovo inactive and so closed the panel, as system uptime.
+    private var closedByClickAt: TimeInterval?
     var openSettings: () -> Void = {}
 
     init(store: SettingsStore, theme: ThemeStore) {
@@ -32,6 +34,15 @@ final class TranslatorPanel {
     var isVisible: Bool { panel?.isVisible == true }
 
     func toggle() { isVisible ? close() : show() }
+
+    /// The menu bar icon's click. Its mouse down can make Slovo inactive, which closes the panel before the
+    /// click's action runs on mouse up: that click already closed it and must not open it again.
+    func toggleFromMenuBar() {
+        let closedByThisClick = closedByClickAt.map { ProcessInfo.processInfo.systemUptime - $0 < 1 } ?? false
+        closedByClickAt = nil
+        if closedByThisClick { return }
+        toggle()
+    }
 
     func show() {
         let panel = panel ?? makePanel()
@@ -86,6 +97,9 @@ final class TranslatorPanel {
         panel.bindTheme(theme)
         panel.onDismiss = { [weak self] reason in
             self?.log.notice("dismiss: \(String(describing: reason), privacy: .public)")
+            if reason == .appDeactivated, NSEvent.pressedMouseButtons & 1 != 0 {
+                self?.closedByClickAt = ProcessInfo.processInfo.systemUptime
+            }
             self?.close(returnFocus: reason != .appDeactivated)
         }
         panel.onCommandKey = { [weak self] event, command in self?.commandKey(event, command) ?? false }

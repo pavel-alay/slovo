@@ -91,7 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func statusClicked(_ sender: NSStatusBarButton) {
         let right = NSApp.currentEvent?.type == .rightMouseUp
         if store.settings.menuClickOpensPanel, !right {
-            panel.toggle()
+            panel.toggleFromMenuBar()
             return
         }
         let menu = NSMenu()
