@@ -1,0 +1,50 @@
+import Foundation
+
+/// `~/.config/slovo/config.json`. Missing keys take their defaults, so older files keep working.
+public struct Settings: Codable, Equatable, Sendable {
+    public enum ReturnAction: String, Codable, Sendable {
+        /// ↩ copies, ⌘↩ pastes.
+        case copy
+        /// ↩ pastes, ⌘↩ copies.
+        case paste
+    }
+
+    public enum Pronunciation: String, Codable, Sendable {
+        case american, british
+    }
+
+    public enum LearnFront: String, Codable, Sendable {
+        /// Front: the English text; back: the other two and the pronunciation.
+        case english
+        /// Front: what was typed; back: the other two.
+        case typed
+    }
+
+    /// Launching Slovo again shows the panel.
+    public var openOnReopen = true
+    public var hotkeyEnabled = false
+    public var hotkey = "option+cmd+t"
+    /// A left click on the menu bar icon opens the panel; the menu moves to the right click.
+    public var menuClickOpensPanel = false
+    public var returnAction = ReturnAction.copy
+    public var pronunciation = Pronunciation.american
+    public var learnEnabled = false
+    public var learnFront = LearnFront.english
+    public var launchAtLogin = false
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = Settings()
+        openOnReopen = try c.decodeIfPresent(Bool.self, forKey: .openOnReopen) ?? d.openOnReopen
+        hotkeyEnabled = try c.decodeIfPresent(Bool.self, forKey: .hotkeyEnabled) ?? d.hotkeyEnabled
+        hotkey = try c.decodeIfPresent(String.self, forKey: .hotkey) ?? d.hotkey
+        menuClickOpensPanel = try c.decodeIfPresent(Bool.self, forKey: .menuClickOpensPanel) ?? d.menuClickOpensPanel
+        returnAction = try c.decodeIfPresent(ReturnAction.self, forKey: .returnAction) ?? d.returnAction
+        pronunciation = try c.decodeIfPresent(Pronunciation.self, forKey: .pronunciation) ?? d.pronunciation
+        learnEnabled = try c.decodeIfPresent(Bool.self, forKey: .learnEnabled) ?? d.learnEnabled
+        learnFront = try c.decodeIfPresent(LearnFront.self, forKey: .learnFront) ?? d.learnFront
+        launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? d.launchAtLogin
+    }
+}

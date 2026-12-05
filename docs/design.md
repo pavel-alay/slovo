@@ -1,0 +1,103 @@
+# Slovo: design
+
+A macOS menu bar app that translates between English, Polish and Russian while you type, through DeepL.
+Bundle id `by.alay.slovo`. Built on BobukKit, vendored in `Vendor/BobukKit`.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Scope | Live translation between EN, PL and RU. No history, no other languages. |
+| Opening | Launching Slovo while it runs shows the panel, so a launcher can open it. A global hotkey and "click on the menu bar icon opens the panel" are settings, off by default. |
+| Field on open | The last text, selected: typing replaces it. |
+| Rows | The row of the language you typed shows your text (corrected); the other two show translations. Two DeepL requests per pause. |
+| Timing | 200 ms after a pause when the text is longer than 15 characters, 500 ms otherwise. Return translates at once. A new keystroke cancels requests in flight. |
+| Return | Return copies the selected row and closes; ⌘Return pastes it into the app you were in. A setting swaps the two. Pasting needs the Accessibility permission. |
+| Correction | macOS spell checker (NSSpellChecker) in the detected language (EN, PL or RU). Slovo translates the corrected text and shows a "Corrected:" line with the changed words marked. Tab puts the correction into the field; ⌥Return translates what you typed instead. |
+| Dictionary | English only. For a single English word (typed or translated), the detail pane shows its pronunciation and the whole entry. No speech. |
+| Learn | Off by default. When on, ⌘L appends the entry to an Anki-ready CSV; ⌘L again on a saved entry removes it. Settings has "Reveal in Finder". |
+| DeepL key | Entered in Settings, kept in the Keychain. Keys ending in `:fx` use `api-free.deepl.com`, others `api.deepl.com`. |
+| Network | The standard URLSession flow, system proxy settings included. |
+| Launch at login | A setting, off by default. |
+
+## Approach
+
+Native AppKit menu bar app (`LSUIElement`, no Dock icon) with SwiftUI inside the panel. BobukKit gives the
+panel (`BobukPanel`, `PickerSurfaceView`, `PickerSearchField`, `PickerRow`, `ShortcutFooter`), the Settings
+window (`ChromeWindow`, `HostedWindowController`), `KeychainItem`, `LoginItem`, `GlobalHotkeyCenter`,
+`AppPaths` and `JSONFileStore`. Expected footprint: 25-40 MB of memory, no CPU while idle.
+
+Considered and dropped:
+- SwiftUI `MenuBarExtra` with a popover: no floating centered panel, weaker keyboard focus control,
+  and it would not share BobukKit's panel behavior (Esc, focus loss, ⌘C/⌘V in a non-activating panel).
+
+## Panel
+
+Top to bottom:
+
+1. The text field (`PickerSearchField`), with the last text selected.
+2. "Corrected: receive the package" with the changed words marked, only when the spell checker changed something.
+3. Three rows, always in the order EN, PL, RU. The source row is marked "typed" and shows the corrected text;
+   the others show translations, a spinner while they come, or the error.
+4. For one English word: the detail pane on the right with the pronunciation on top and the dictionary entry below.
+   For long text (any row over 100 characters) the detail pane shows the selected row in full. ⌘D toggles the pane.
+5. `ShortcutFooter`: ↩ copy, ⌘↩ paste, ⇥ take correction, ⌘L learn (when learn is on), ⌘D details, ⌘, settings.
+
+Esc, ⌘W and focus loss close the panel; the text stays for the next open.
+
+## Components
+
+`SlovoCore` (pure logic, Foundation and NaturalLanguage only, with tests):
+
+- `LanguageGuess`: Cyrillic letters → RU; Polish letters (ąćęłńóśźż) → PL; otherwise
+  `NLLanguageRecognizer` limited to EN and PL, falling back to EN.
+- `TranslateTiming`: the delay rule.
+- `Correction`: given the text and a spell-check function, returns the corrected text and the changed word ranges.
+- `DeepLRequest` / `DeepLResponse`: the form body, the host choice by key, decoding, readable errors
+  (403 bad key, 456 quota used up).
+- `DictionaryEntry`: splits the plain text of an entry into headword, pronunciation (between `|` marks) and body.
+- `LearnCSV`: Anki import header and quoted rows.
+- `Settings`: the Codable config, with defaults.
+
+`Slovo` (the app):
+
+- `AppDelegate`: status item and its menu (Show, Settings, Quit), reopen → show the panel, hotkey registration.
+- `TranslatorModel` (`@MainActor`): text, correction, rows, the pending task; runs the timing rule and cancels
+  older requests.
+- `TranslatorPanel`: `BobukPanel` with the SwiftUI view.
+- `DeepLClient`: `URLSession` with the system settings, one request per target language, in parallel.
+- `SpellService`: `NSSpellChecker` behind the function `Correction` takes.
+- `DictionaryService`: Dictionary Services; picks the English dictionary by name through
+  `DCSCopyAvailableDictionaries` (undocumented, stable for years, checked on this Mac). Falls back to
+  `DCSCopyTextDefinition` with the default dictionaries when the private symbols are missing.
+- `Paster`: puts the text on the clipboard, activates the previous app, sends ⌘V, puts the old clipboard back.
+- `LearnStore`: appends and removes CSV rows.
+- `SettingsWindow`: `ChromeWindow` with the key, openers, hotkey, Return behavior, learn (with Reveal in Finder)
+  and launch at login.
+
+## Files
+
+- Settings: `~/.config/slovo/config.json` (`AppPaths`, `SLOVO_CONFIG` overrides it for tests and manual checks).
+- Learn list: `~/.config/slovo/learn.csv`.
+- DeepL key: Keychain item `by.alay.slovo` / `deepl`.
+
+## Errors
+
+- No key: the rows are replaced by "Add your DeepL key in Settings" with a button that opens Settings.
+- DeepL error: the message in the row that failed; other rows still show.
+- No network: one line above the rows; the next keystroke tries again.
+- Accessibility not granted on ⌘Return: the text is copied instead and a toast says how to allow pasting.
+
+## Testing
+
+- `swift test` for `SlovoCore`: language guess, timing, correction ranges, DeepL encoding and errors,
+  entry parsing (with real entry text from this Mac), CSV quoting.
+- Manual checks with `SLOVO_CONFIG=/tmp/slovo-check/config.json`, never the real config.
+- No test calls DeepL; the client gets a fake transport.
+
+## Settled after the mockup
+
+1. **Pronunciation** is a setting: New Oxford American Dictionary (`rəˈsēv`, its own respelling, default) or
+   Oxford Dictionary of English (British IPA `rɪˈsiːv`).
+2. **Anki card front** is a setting: English (default; back: PL, RU, pronunciation) or what you typed.
+3. **Ambiguous words**: ⌘1 / ⌘2 / ⌘3 force the source language to EN / PL / RU until the field is cleared.
