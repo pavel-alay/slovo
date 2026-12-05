@@ -9,12 +9,13 @@ Bundle id `by.alay.slovo`. Built on BobukKit, vendored in `Vendor/BobukKit`.
 |---|---|
 | Scope | Live translation between EN, PL and RU. No history, no other languages. |
 | Opening | Launching Slovo while it runs shows the panel, so a launcher can open it. A global hotkey and "click on the menu bar icon opens the panel" are settings, off by default. |
-| Field on open | The last text, selected: typing replaces it. |
+| Field on open | The last text, selected: typing replaces it. After the panel was closed for `forgetAfterMinutes` (default 15, 0 = never; a Settings picker) the field starts empty. |
 | Rows | The row of the language you typed shows your text (corrected); the other two show translations. Two DeepL requests per pause. |
 | Timing | 200 ms after a pause when the text is longer than 15 characters, 500 ms otherwise. Return translates at once. A new keystroke cancels requests in flight. |
 | Return | Return copies the selected row and closes; ⌘Return pastes it into the app you were in. A setting swaps the two. Pasting needs the Accessibility permission. |
 | Correction | macOS spell checker (NSSpellChecker) in the detected language (EN, PL or RU). Slovo translates the corrected text and shows a "Corrected:" line with the changed words marked. Tab puts the correction into the field; ⌥Return translates what you typed instead. |
-| Dictionary | English only. For a single English word (typed or translated), the detail pane shows its pronunciation and the whole entry. No speech. |
+| Wrong layout | Text typed on the other keyboard layout (US ↔ Russian - PC, "ghbdtn" → "привет") is detected with the spell checker: most words misspelled as typed, at most a third after swapping. Slovo translates the swapped text and shows a "Layout:" line; Tab puts it into the field, ⌥Return translates what you typed. |
+| Dictionary | Each row that holds one word gets an entry from a dictionary of its language: New Oxford American (or Oxford Dictionary of English), Uniwersalny słownik języka polskiego, Толковый словарь русского языка; the Oxford bilingual dictionaries when those are missing. The detail pane shows the selected row's entry. No speech. |
 | Learn | Off by default. When on, ⌘L appends the entry to an Anki-ready CSV; ⌘L again on a saved entry removes it. Settings has "Reveal in Finder". |
 | DeepL key | Entered in Settings, saved in `config.json` (mode 600). The Keychain may come back later. Keys ending in `:fx` use `api-free.deepl.com`, others `api.deepl.com`. |
 | Network | The standard URLSession flow, system proxy settings included. |
@@ -36,12 +37,13 @@ Considered and dropped:
 Top to bottom:
 
 1. The text field (`PickerSearchField`), with the last text selected.
-2. "Corrected: receive the package" with the changed words marked, only when the spell checker changed something.
+2. "Layout: привет" when the text was typed on the wrong layout, otherwise "Corrected: receive the package" with the
+   changed words marked, only when the spell checker changed something.
 3. Three rows, always in the order EN, PL, RU. The source row is marked "typed" and shows the corrected text;
    the others show translations, a spinner while they come, or the error.
-4. For one English word: the detail pane on the right with the pronunciation on top and the dictionary entry below.
+4. For one word: the detail pane on the right with the selected row's entry (dictionary name, pronunciation for English).
    For long text (any row over 100 characters) the detail pane shows the selected row in full. ⌘D toggles the pane.
-5. `ShortcutFooter`: ↩ copy, ⌘↩ paste, ⇥ take correction, ⌘L learn (when learn is on), ⌘D details, ⌘, settings.
+5. `ShortcutFooter`: ↩ copy, ⌘↩ paste, ⇥ take layout fix / correction, ⌘L learn (when learn is on), ⌘D details, ⌘, settings.
 
 Esc, ⌘W and focus loss close the panel; the text stays for the next open.
 

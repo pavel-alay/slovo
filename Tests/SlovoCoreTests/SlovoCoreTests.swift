@@ -149,3 +149,69 @@ import Testing
         #expect(s.openOnReopen && !s.launchAtLogin && s.pronunciation == .american)
     }
 }
+
+@Suite struct LayoutFixTests {
+    /// A toy spell checker: knows a few words per language.
+    private let known: [Language: Set<String>] = [
+        .en: ["safari", "hello", "world", "cat"],
+        .pl: ["kot"],
+        .ru: ["привет", "мир", "кот"],
+    ]
+    private func misspelled(_ text: String, _ language: Language) -> Int {
+        words(text).filter { !(known[language] ?? []).contains($0.lowercased()) }.count
+    }
+    private func words(_ text: String) -> [String] {
+        text.split(whereSeparator: { !$0.isLetter }).map(String.init)
+    }
+    private func suggest(_ text: String) -> String? {
+        LayoutFix.suggestion(for: text, misspelled: misspelled, words: { words($0).count })
+    }
+
+    @Test func swapsBothWaysKeepingCase() {
+        #expect(LayoutFix.swapped("Ghbdtn")?.text == "Привет")
+        #expect(LayoutFix.swapped("Ghbdtn")?.language == .ru)
+        #expect(LayoutFix.swapped("ЫФАФКШ")?.text == "SAFARI")
+        #expect(LayoutFix.swapped("123") == nil)
+    }
+
+    @Test func punctuationKeysAreLettersOnlyInsideWords() {
+        #expect(LayoutFix.swapped("Ghbdtn, rfr ltkf?")?.text == "Привет, как дела?")
+        #expect(LayoutFix.swapped("k.,jdm")?.text == "любовь")
+        #expect(LayoutFix.swapped("[jhjij.")?.text == "хорошо.")
+    }
+
+    @Test func suggestsOnlyWhenTheSwapReadsBetter() {
+        #expect(suggest("ghbdtn vbh") == "привет мир")
+        #expect(suggest("ыфафкш") == "safari")
+        #expect(suggest("hello world") == nil)
+        #expect(suggest("привет") == nil)
+        #expect(suggest("qqq zzz") == nil)
+    }
+}
+
+@Suite struct ForgetTests {
+    @Test func forgetsAfterTheSetTime() {
+        var s = SlovoSettings()
+        let closed = Date(timeIntervalSince1970: 1000)
+        #expect(!s.forgets(closedAt: closed, now: closed.addingTimeInterval(14 * 60)))
+        #expect(s.forgets(closedAt: closed, now: closed.addingTimeInterval(15 * 60)))
+        #expect(!s.forgets(closedAt: nil, now: closed))
+        s.forgetAfterMinutes = 0
+        #expect(!s.forgets(closedAt: closed, now: closed.addingTimeInterval(9999)))
+    }
+}
+
+@Suite struct DictionaryLanguageTests {
+    @Test func russianSectionsGetTheirOwnLines() {
+        let e = DictionaryEntry.parse("кот -а́, м. Самец кошки. ФРАЗЫКот наплакал. ПРОИЗВОДНЫЕуменьш. ко́тик", word: "кот", dictionary: "D")
+        #expect(e.pronunciation == nil)
+        #expect(e.dictionary == "D")
+        #expect(e.body == "кот -а́, м. Самец кошки.\n\nФРАЗЫ Кот наплакал.\n\nПРОИЗВОДНЫЕ уменьш. ко́тик")
+    }
+
+    @Test func dictionaryOrder() {
+        #expect(DictionaryEntry.dictionaries(for: .en, pronunciation: .british) == [DictionaryEntry.britishEnglish, DictionaryEntry.americanEnglish])
+        #expect(DictionaryEntry.dictionaries(for: .pl, pronunciation: .american).first == "Uniwersalny słownik języka polskiego")
+        #expect(DictionaryEntry.dictionaries(for: .ru, pronunciation: .american).count == 2)
+    }
+}

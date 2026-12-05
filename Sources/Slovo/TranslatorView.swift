@@ -34,7 +34,11 @@ struct TranslatorView: View {
                 .frame(height: 30)
                 .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
             Divider()
-            if let correction = model.correction { correctionLine(correction) }
+            if let layoutFix = model.layoutFix {
+                suggestionLine(label: "Layout: ", segments: [Correction.Segment(layoutFix, changed: true)])
+            } else if let correction = model.correction {
+                suggestionLine(label: "Corrected: ", segments: correction.segments)
+            }
             content
             Divider()
             ShortcutFooter(hints, palette: palette, onSettings: actions.openSettings)
@@ -74,10 +78,10 @@ struct TranslatorView: View {
         }
     }
 
-    private func correctionLine(_ correction: Correction) -> some View {
-        var line = AttributedString("Corrected: ")
+    private func suggestionLine(label: String, segments: [Correction.Segment]) -> some View {
+        var line = AttributedString(label)
         line.foregroundColor = muted
-        for segment in correction.segments {
+        for segment in segments {
             var piece = AttributedString(segment.text)
             piece.foregroundColor = ink
             if segment.changed { piece.backgroundColor = accent.opacity(0.22) }
@@ -133,7 +137,7 @@ struct TranslatorView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 if let entry = model.entry {
-                    Text(DictionaryEntry.dictionaryName(store.settings.pronunciation).uppercased())
+                    Text(entry.dictionary.uppercased())
                         .font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(muted)
                     Text(entry.headword).font(.system(size: 17, weight: .semibold))
                     if let pronunciation = entry.pronunciation {
@@ -154,7 +158,7 @@ struct TranslatorView: View {
     private var hints: [ShortcutHint] {
         let paste = store.settings.returnAction == .paste
         var list: [ShortcutHint] = [.init("↩", paste ? "paste" : "copy"), .init("⌘↩", paste ? "copy" : "paste")]
-        if model.correction != nil { list.append(.init("⇥", "take correction")) }
+        if model.hasSuggestion { list.append(.init("⇥", model.layoutFix != nil ? "take layout fix" : "take correction")) }
         if store.settings.learnEnabled { list.append(.init("⌘L", "learn")) }
         list.append(.init("⌘D", model.showsDetail ? "hide details" : "details"))
         if model.entry != nil { list.append(.init("⌘O", "Dictionary")) }

@@ -1,4 +1,4 @@
-// The Settings window: DeepL key, how the panel opens, Return, dictionary, learn and launch at login.
+// The Settings window: DeepL key, opening and forgetting, Return, dictionary, learn and launch at login.
 import AppKit
 import BobukCore
 import BobukSystem
@@ -37,6 +37,11 @@ struct SettingsView: View {
                     }
                 }
                 Toggle("Click on the menu bar icon opens the panel", isOn: $store.settings.menuClickOpensPanel)
+                Picker("Forget the text after", selection: $store.settings.forgetAfterMinutes) {
+                    ForEach(Self.forgetChoices(including: store.settings.forgetAfterMinutes), id: \.self) { minutes in
+                        Text(minutes == 0 ? "Never" : "\(minutes) min").tag(minutes)
+                    }
+                }
             }
             Section {
                 Picker("Return", selection: $store.settings.returnAction) {
@@ -88,6 +93,11 @@ struct SettingsView: View {
             key = store.deepLKey
             hotkeyText = store.settings.hotkey
         }
+    }
+
+    /// The usual choices, plus a value set by hand in config.json.
+    static func forgetChoices(including current: Int) -> [Int] {
+        Array(Set([0, 5, 15, 30, 60, current])).sorted { ($0 == 0 ? Int.max : $0) < ($1 == 0 ? Int.max : $1) }
     }
 
     private func applyHotkey() {

@@ -1,4 +1,4 @@
-// The panel's state: the text, the correction, one row per language and the dictionary entry.
+// The panel's state: the text, the layout fix or correction, one row per language and their dictionary entries.
 // Each change waits for a pause (TranslateTiming), then translates; a newer change cancels the run.
 import Foundation
 import SlovoCore
@@ -17,12 +17,15 @@ final class TranslatorModel: ObservableObject {
 
     @Published var text = "" { didSet { if text != oldValue { textChanged() } } }
     @Published private(set) var correction: Correction?
+    /// The text re-typed on the other keyboard layout, when that reads better ("ghbdtn" → "привет").
+    @Published private(set) var layoutFix: String?
     @Published private(set) var rows: [Row] = []
     @Published var selected: Language = .pl
     @Published private(set) var source: Language = .en
     /// Set by ⌘1/⌘2/⌘3; cleared with the field.
     @Published private(set) var forcedSource: Language?
-    @Published private(set) var entry: DictionaryEntry?
+    /// Dictionary entries of rows that hold one word.
+    @Published private(set) var entries: [Language: DictionaryEntry] = [:]
     @Published private(set) var problem: Problem?
     /// ⌘D flips what the content would choose.
     @Published var detailFlipped = false
@@ -35,11 +38,17 @@ final class TranslatorModel: ObservableObject {
 
     var showsDetail: Bool {
         guard !rows.isEmpty else { return false }
-        let automatic = entry != nil || rows.contains { $0.text.count > 100 }
+        let automatic = !entries.isEmpty || rows.contains { $0.text.count > 100 }
         return automatic != detailFlipped
     }
 
     var selectedRow: Row? { rows.first { $0.language == selected } }
+
+    /// The entry of the selected row.
+    var entry: DictionaryEntry? { entries[selected] }
+
+    /// Tab has something to take.
+    var hasSuggestion: Bool { layoutFix != nil || correction != nil }
 
     /// The text of the selected row, when there is something to copy.
     var selectedText: String? {
@@ -50,7 +59,7 @@ final class TranslatorModel: ObservableObject {
     var learnEntry: LearnEntry? {
         guard !rows.isEmpty, rows.allSatisfy({ $0.state == .done || $0.state == .typed }) else { return nil }
         let texts = Dictionary(uniqueKeysWithValues: rows.map { ($0.language, $0.text) })
-        return LearnEntry(source: source, texts: texts, pronunciation: entry?.pronunciation)
+        return LearnEntry(source: source, texts: texts, pronunciation: entries[.en]?.pronunciation)
     }
 
     func move(_ step: Int) {
@@ -63,10 +72,9 @@ final class TranslatorModel: ObservableObject {
         translateNow()
     }
 
-    /// Tab: the correction goes into the field.
+    /// Tab: the layout fix, or else the correction, goes into the field.
     func takeCorrection() {
-        guard let correction else { return }
-        text = correction.text
+        if let layoutFix { text = layoutFix } else if let correction { text = correction.text }
     }
 
     func translateNow(asTyped: Bool = false) {
@@ -92,7 +100,8 @@ final class TranslatorModel: ObservableObject {
     private func clear() {
         rows = []
         correction = nil
-        entry = nil
+        layoutFix = nil
+        entries = [:]
         problem = nil
         detailFlipped = false
     }
@@ -101,10 +110,13 @@ final class TranslatorModel: ObservableObject {
     private func run(asTyped: Bool, hint: Language? = nil) async {
         let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return clear() }
-        let source = forcedSource ?? hint ?? LanguageGuess.guess(raw)
-        let fixed = SpellService.correct(raw, language: source)
-        correction = !asTyped && fixed.isChanged ? fixed : nil
-        let input = correction?.text ?? raw
+        // Wrong keyboard layout first: then the swapped text is what gets translated.
+        layoutFix = asTyped || forcedSource != nil ? nil : SpellService.layoutFix(raw)
+        let typed = layoutFix ?? raw
+        let source = forcedSource ?? hint ?? LanguageGuess.guess(typed)
+        let fixed = SpellService.correct(typed, language: source)
+        correction = !asTyped && layoutFix == nil && fixed.isChanged ? fixed : nil
+        let input = correction?.text ?? typed
         problem = nil
         let key = settings.deepLKey
         guard !key.isEmpty else {
@@ -169,14 +181,15 @@ final class TranslatorModel: ObservableObject {
         }
     }
 
-    /// The dictionary entry of one English word: the typed one or the English translation.
+    /// The dictionary entry of each row that holds one word, from a dictionary of its language.
     private func lookUp() {
-        let english = rows.first { $0.language == .en && ($0.state == .done || $0.state == .typed) }?.text ?? ""
-        let word = english.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-        guard !word.isEmpty, !word.contains(" "), word.count <= 40 else {
-            entry = nil
-            return
+        var found: [Language: DictionaryEntry] = [:]
+        for row in rows where row.state == .done || row.state == .typed {
+            let word = row.text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+            guard !word.isEmpty, !word.contains(" "), word.count <= 40 else { continue }
+            found[row.language] = DictionaryService.entry(for: word.lowercased(), language: row.language,
+                                                          pronunciation: settings.settings.pronunciation)
         }
-        entry = DictionaryService.entry(for: word.lowercased(), pronunciation: settings.settings.pronunciation)
+        entries = found
     }
 }

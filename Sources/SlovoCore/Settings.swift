@@ -33,8 +33,16 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
     public var launchAtLogin = false
     /// The DeepL API key. The file is written readable by the user only.
     public var deepLKey = ""
+    /// When the panel opens after being closed this long, the field starts empty. 0: never.
+    public var forgetAfterMinutes = 15
 
     public init() {}
+
+    /// True when the text of a panel closed at `closedAt` is to be forgotten at `now`.
+    public func forgets(closedAt: Date?, now: Date) -> Bool {
+        guard forgetAfterMinutes > 0, let closedAt else { return false }
+        return now.timeIntervalSince(closedAt) >= TimeInterval(forgetAfterMinutes * 60)
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -49,5 +57,6 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
         learnFront = try c.decodeIfPresent(LearnFront.self, forKey: .learnFront) ?? d.learnFront
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? d.launchAtLogin
         deepLKey = try c.decodeIfPresent(String.self, forKey: .deepLKey) ?? d.deepLKey
+        forgetAfterMinutes = max(0, try c.decodeIfPresent(Int.self, forKey: .forgetAfterMinutes) ?? d.forgetAfterMinutes)
     }
 }

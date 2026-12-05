@@ -18,6 +18,8 @@ final class TranslatorPanel {
     private var focusToken = 0
     private var changes: AnyCancellable?
     private let log = BobukLog.logger("panel")
+    /// When the panel was last closed, for `forgetAfterMinutes`.
+    private var closedAt: Date?
     var openSettings: () -> Void = {}
 
     init(store: SettingsStore, theme: ThemeStore) {
@@ -32,6 +34,7 @@ final class TranslatorPanel {
 
     func show() {
         let panel = panel ?? makePanel()
+        if store.settings.forgets(closedAt: closedAt, now: Date()) { model.text = "" }
         focusToken += 1
         render()
         let size = NSSize(width: currentWidth, height: hosting?.fittingSize.height ?? 160)
@@ -41,7 +44,11 @@ final class TranslatorPanel {
         log.notice("show: frame \(NSStringFromRect(panel.frame), privacy: .public) key \(panel.isKeyWindow) active \(NSApp.isActive)")
     }
 
-    func close() { panel?.orderOut(nil) }
+    func close() {
+        guard let panel, panel.isVisible else { return }
+        panel.orderOut(nil)
+        closedAt = Date()
+    }
 
     private var currentWidth: CGFloat { model.showsDetail ? TranslatorView.wideWidth : TranslatorView.width }
 
