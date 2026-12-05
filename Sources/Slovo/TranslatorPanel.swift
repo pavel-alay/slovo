@@ -42,12 +42,13 @@ final class TranslatorPanel {
         panel.place(size: size, anchor: .upper())
         panel.makeKeyAndOrderFront(nil)
         refit()
-        log.notice("show: frame \(NSStringFromRect(panel.frame), privacy: .public) key \(panel.isKeyWindow) active \(NSApp.isActive)")
+        MemoryLog.note("panel open")
     }
 
     func close() {
         guard let panel, panel.isVisible else { return }
         panel.orderOut(nil)
+        MemoryLog.note("panel closed")
         closedAt = Date()
     }
 

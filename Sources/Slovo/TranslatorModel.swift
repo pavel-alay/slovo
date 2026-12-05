@@ -145,6 +145,7 @@ final class TranslatorModel: ObservableObject {
         }
         lookUp()
         await findSynonyms(key: key)
+        MemoryLog.note("translated \(input.count) chars")
     }
 
     private func targets(_ source: Language) -> [Language] { Language.allCases.filter { $0 != source } }
@@ -199,7 +200,7 @@ final class TranslatorModel: ObservableObject {
     /// The dictionary entry of each row that holds one word, from a dictionary of its language.
     private func lookUp() {
         var found: [Language: DictionaryEntry] = [:]
-        for row in rows {
+        for row in rows where settings.settings.dictionaries.contains(row.language) {
             guard let word = oneWord(row) else { continue }
             found[row.language] = DictionaryService.entry(for: word.lowercased(), language: row.language,
                                                           pronunciation: settings.settings.pronunciation)

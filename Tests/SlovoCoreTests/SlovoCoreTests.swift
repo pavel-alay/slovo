@@ -148,6 +148,9 @@ import BobukCore
         expected.returnAction = .paste
         #expect(s == expected)
         #expect(s.openOnReopen && !s.launchAtLogin && s.pronunciation == .american)
+        #expect(s.dictionaries == [.en, .pl, .ru])
+        let english = try JSONDecoder().decode(SlovoSettings.self, from: Data(#"{"dictionaries":["EN"]}"#.utf8))
+        #expect(english.dictionaries == [.en])
     }
 }
 

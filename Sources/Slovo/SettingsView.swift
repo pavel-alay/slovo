@@ -58,6 +58,13 @@ struct SettingsView: View {
                 }
             }
             Section("Dictionary") {
+                LabeledContent("Entries for") {
+                    HStack(spacing: 14) {
+                        ForEach(Language.allCases, id: \.self) { language in
+                            Toggle(language.badge, isOn: dictionaryBinding(language))
+                        }
+                    }
+                }
                 Toggle("Synonyms of one word (English thesaurus; Polish and Russian through DeepL)",
                        isOn: $store.settings.synonyms)
                 Picker("Pronunciation", selection: $store.settings.pronunciation) {
@@ -100,6 +107,16 @@ struct SettingsView: View {
             key = store.deepLKey
             hotkeyText = store.settings.hotkey
         }
+    }
+
+    private func dictionaryBinding(_ language: Language) -> Binding<Bool> {
+        Binding(
+            get: { store.settings.dictionaries.contains(language) },
+            set: { on in
+                var list = store.settings.dictionaries.filter { $0 != language }
+                if on { list.append(language) }
+                store.settings.dictionaries = Language.allCases.filter(list.contains)
+            })
     }
 
     /// The usual choices, plus a value set by hand in config.json.

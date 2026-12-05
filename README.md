@@ -123,7 +123,8 @@ shows the entry of the selected row.
 | Polish | Uniwersalny słownik języka polskiego, then Oxford PWN Polish-English |
 | Russian | Толковый словарь русского языка, then Oxford Russian Dictionary |
 
-Dictionaries are downloaded in Dictionary.app › Settings.
+Dictionaries are downloaded in Dictionary.app › Settings. Settings › Dictionary › "Entries for" picks the
+languages that get entries (`"dictionaries": ["EN", "PL", "RU"]` in `config.json`, all three by default).
 
 ### 6. Synonyms
 

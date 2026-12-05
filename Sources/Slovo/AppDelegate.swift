@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         rootView: { [unowned self] in SettingsView(store: store, theme: theme) })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        defer { MemoryLog.note("launched") }
         panel.openSettings = { [weak self] in self?.showSettings() }
         store.onChange = { [weak self] old in self?.apply(old: old) }
         themeObserver = NotificationCenter.default.addObserver(
@@ -113,5 +114,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showSettings() {
         settingsWindow.show()
         AppActivation.activate()
+        MemoryLog.note("settings open")
     }
 }
