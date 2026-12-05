@@ -21,7 +21,7 @@ The choice is saved in `config.json` as BobukKit's `ThemePaletteConfig`:
 ```json
 "appearance": "dark",
 "theme": {
-  "light": { "preset": "nord", "panel": "#eceff4", "accent": "#5e81ac" },
+  "light": { "preset": "nord", "panel": "#eceff4", "accent": "#4c749c" },
   "dark":  { "preset": "nord", "panel": "#2e3440", "accent": "#88c0d0" }
 }
 ```
