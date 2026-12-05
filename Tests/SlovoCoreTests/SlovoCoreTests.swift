@@ -154,6 +154,28 @@ import BobukCore
     }
 }
 
+@Suite struct EngineAndProxyTests {
+    @Test func mockTranslatesFromItsTable() {
+        #expect(MockTranslator.translate("Kot", to: .en, from: nil) == DeepL.Translation(text: "cat", detected: .pl))
+        #expect(MockTranslator.translate("receive", to: .ru, from: nil).text == "получить")
+        #expect(MockTranslator.translate("good morning", to: .pl, from: nil) == DeepL.Translation(text: "[PL] good morning", detected: .en))
+    }
+
+    @Test func aProxyPageIsNotAKeyProblem() {
+        let html = Data("<html><head>Access denied</head></html>".utf8)
+        #expect(DeepL.failure(status: 403, body: html, server: "SomeProxy/1.0").description
+                == #"Blocked by a proxy (403), not DeepL: set "proxy": "none" in config.json"#)
+        #expect(DeepL.failure(status: 403, body: Data(#"{"message":"Forbidden"}"#.utf8)).description == "DeepL: the key was refused (403)")
+    }
+
+    @Test func defaults() throws {
+        let s = try JSONDecoder().decode(SlovoSettings.self, from: Data(#"{"proxy":"system","engine":"warp"}"#.utf8))
+        #expect(s.proxy == .system)
+        #expect(s.engine == .deepl)
+        #expect(SlovoSettings().proxy == .none)
+    }
+}
+
 @Suite struct SynonymTests {
     // Real entry text from Oxford American Writer's Thesaurus on macOS 27.
     @Test func firstSenseOfAThesaurusEntry() {

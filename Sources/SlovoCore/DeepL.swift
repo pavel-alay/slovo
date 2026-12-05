@@ -62,7 +62,12 @@ public enum DeepL {
     }
 
     /// A short message for a status outside 200–299.
-    public static func failure(status: Int, body: Data) -> Failure {
+    /// `server`: the Server header. An answer that is not DeepL's (a proxy's HTML page) says so.
+    public static func failure(status: Int, body: Data, server: String? = nil) -> Failure {
+        let html = body.prefix(64).contains(UInt8(ascii: "<"))
+        if html || (server.map { !$0.isEmpty && !$0.lowercased().contains("deepl") } ?? false) {
+            return Failure("Blocked by a proxy (\(status)), not DeepL: set \"proxy\": \"none\" in config.json")
+        }
         switch status {
         case 403: return Failure("DeepL: the key was refused (403)")
         case 429: return Failure("DeepL: too many requests (429)")

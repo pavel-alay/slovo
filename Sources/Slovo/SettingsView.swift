@@ -27,6 +27,13 @@ struct SettingsView: View {
                     Button("Save key") { store.setDeepLKey(key) }.disabled(key == store.deepLKey)
                 }
             }
+            Section("Network") {
+                Toggle("Use the macOS proxy settings", isOn: Binding(
+                    get: { store.settings.proxy == .system },
+                    set: { store.settings.proxy = $0 ? .system : .none }))
+                Text("Off: Slovo connects directly, like curl, which does not read the macOS proxy settings. On: Apple's networking component (URLSession) applies them, including an auto-configuration (PAC) script.")
+                    .foregroundStyle(muted)
+            }
             Section("Opening") {
                 Toggle("Show the panel when Slovo is launched again", isOn: $store.settings.openOnReopen)
                 Toggle("Global hotkey", isOn: $store.settings.hotkeyEnabled)

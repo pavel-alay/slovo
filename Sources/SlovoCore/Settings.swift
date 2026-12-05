@@ -19,6 +19,14 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
         case system, light, dark
     }
 
+    public enum Proxy: String, Codable, Sendable {
+        case system, none
+    }
+
+    public enum Engine: String, Codable, Sendable {
+        case deepl, mock
+    }
+
     public enum LearnFront: String, Codable, Sendable {
         /// Front: the English text; back: the other two and the pronunciation.
         case english
@@ -45,6 +53,11 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
     public var dictionaries: [Language] = Language.allCases
     /// Synonyms next to one-word rows: English from the thesaurus, Polish and Russian through DeepL.
     public var synonyms = true
+    /// `none`: connect directly, like curl, which does not read the macOS proxy settings. `system`: Apple's
+    /// networking (URLSession) applies them, an auto-configuration (PAC) script included.
+    public var proxy = Proxy.none
+    /// `mock` translates from a small built-in word table: no key, no network, for tests.
+    public var engine = Engine.deepl
     public var appearance = Appearance.system
     /// BobukKit's `ThemePaletteConfig`: `{"light": {"preset": "amber", "panel": "#…", "accent": "#…", …}, "dark": {…}}`.
     /// Settings › Appearance writes it; an invalid side falls back to Amber.
@@ -73,6 +86,8 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
         deepLKey = try c.decodeIfPresent(String.self, forKey: .deepLKey) ?? d.deepLKey
         forgetAfterMinutes = max(0, try c.decodeIfPresent(Int.self, forKey: .forgetAfterMinutes) ?? d.forgetAfterMinutes)
         synonyms = try c.decodeIfPresent(Bool.self, forKey: .synonyms) ?? d.synonyms
+        proxy = (try? c.decodeIfPresent(Proxy.self, forKey: .proxy)) ?? d.proxy
+        engine = (try? c.decodeIfPresent(Engine.self, forKey: .engine)) ?? d.engine
         dictionaries = try c.decodeIfPresent([Language].self, forKey: .dictionaries) ?? d.dictionaries
         // A hand-edited theme that does not decode costs only the theme, not the whole file.
         appearance = (try? c.decodeIfPresent(Appearance.self, forKey: .appearance)) ?? d.appearance

@@ -3,24 +3,65 @@ import AppKit
 import CoreServices
 import SlovoCore
 
-/// One shared session with the system settings (proxies included), so connections are reused.
-struct DeepLClient: Sendable {
+/// What translates: DeepL, or the mock for tests (`engine` in config.json).
+protocol TranslationEngine: Sendable {
+    func translate(_ text: String, to target: Language, from source: Language?, key: String) async throws -> DeepL.Translation
+    /// Several texts in one request, answers in their order.
+    func translate(_ texts: [String], to target: Language, from source: Language?, key: String,
+                   context: String?) async throws -> [String]
+}
+
+extension SlovoSettings {
+    var translationEngine: any TranslationEngine {
+        engine == .mock ? MockEngine() : DeepLClient(proxy: proxy)
+    }
+}
+
+/// One session per proxy choice, so connections are reused.
+struct DeepLClient: TranslationEngine {
+    private static let system = URLSession(configuration: .default)
+    /// Without the proxy settings: a corporate auto-proxy (PAC) is neither asked nor evaluated.
+    private static let direct: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.connectionProxyDictionary = [:]
+        return URLSession(configuration: configuration)
+    }()
+
+    let proxy: SlovoSettings.Proxy
+    private var session: URLSession { proxy == .none ? Self.direct : Self.system }
+
     func translate(_ text: String, to target: Language, from source: Language?, key: String) async throws -> DeepL.Translation {
-        let request = DeepL.request(text: text, target: target, source: source, key: key)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw DeepL.failure(status: status, body: data) }
-        return try DeepL.decode(data)
+        try DeepL.decode(try await send(DeepL.request(text: text, target: target, source: source, key: key)))
     }
 
-    /// Several texts in one request, answers in their order.
     func translate(_ texts: [String], to target: Language, from source: Language?, key: String,
                    context: String?) async throws -> [String] {
         let request = DeepL.request(texts: texts, target: target, source: source, key: key, context: context)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw DeepL.failure(status: status, body: data) }
-        return try DeepL.decodeAll(data).map(\.text)
+        return try DeepL.decodeAll(try await send(request)).map(\.text)
+    }
+
+    private func send(_ request: URLRequest) async throws -> Data {
+        let (data, response) = try await session.data(for: request)
+        let http = response as? HTTPURLResponse
+        let status = http?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            throw DeepL.failure(status: status, body: data, server: http?.value(forHTTPHeaderField: "Server"))
+        }
+        return data
+    }
+}
+
+/// `"engine": "mock"`: MockTranslator after a short pause, like a fast network.
+struct MockEngine: TranslationEngine {
+    func translate(_ text: String, to target: Language, from source: Language?, key: String) async throws -> DeepL.Translation {
+        try await Task.sleep(for: .milliseconds(120))
+        return MockTranslator.translate(text, to: target, from: source)
+    }
+
+    func translate(_ texts: [String], to target: Language, from source: Language?, key: String,
+                   context: String?) async throws -> [String] {
+        try await Task.sleep(for: .milliseconds(120))
+        return texts.map { MockTranslator.translate($0, to: target, from: source).text }
     }
 }
 

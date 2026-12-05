@@ -10,12 +10,19 @@ swift build -c release   # .build/release/Slovo
 swift test               # SlovoCore
 ```
 
+Settings, including the DeepL key, are in `~/.config/slovo/config.json` (mode 600). `SLOVO_CONFIG` points
+to another file for manual checks.
+
+- `"proxy": "none"` (default) connects directly, like curl, which does not read the macOS proxy settings.
+  `"system"` lets Apple's networking component (URLSession) apply them, an auto-configuration (PAC) script
+  included (Settings › Network). When a proxy answers with its own error page, Slovo says so instead of
+  blaming the key.
+- `"engine": "mock"` translates from a small built-in word table (cat, word, house, run, pronunciation, …;
+  anything else comes back as `[PL] text`): no key, no network, no quota. For tests.
+
 `SLOVO_CONFIG=/tmp/x/config.json SLOVO_MEMORY_CHECK="kot,run" .build/release/Slovo` types the words into
 the real panel off screen (never key or active) and prints the footprint after each step. In normal use
 the footprint is logged under the `memory` category.
-
-Settings, including the DeepL key, are in `~/.config/slovo/config.json` (mode 600). `SLOVO_CONFIG` points
-to another file for manual checks.
 
 ## Appearance
 

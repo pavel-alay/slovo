@@ -33,7 +33,6 @@ final class TranslatorModel: ObservableObject {
     @Published var detailFlipped = false
 
     let settings: SettingsStore
-    private let client = DeepLClient()
     private var task: Task<Void, Never>?
     /// DeepL's synonyms by "PL:receive", so retyping a word costs no quota.
     private var synonymCache: [String: [String]] = [:]
@@ -133,7 +132,7 @@ final class TranslatorModel: ObservableObject {
         let input = correction?.text ?? typed
         problem = nil
         let key = settings.deepLKey
-        guard !key.isEmpty else {
+        guard !key.isEmpty || settings.settings.engine == .mock else {
             rows = []
             problem = .noKey
             return
@@ -186,7 +185,7 @@ final class TranslatorModel: ObservableObject {
 
     private func translate(_ text: String, into languages: [Language], from source: Language?, key: String) async
         -> [(Language, Result<DeepL.Translation, Error>)] {
-        let client = client
+        let client = settings.settings.translationEngine
         return await withTaskGroup(of: (Language, Result<DeepL.Translation, Error>).self) { group in
             for language in languages {
                 group.addTask {
@@ -227,7 +226,7 @@ final class TranslatorModel: ObservableObject {
         guard !base.isEmpty else { return synonyms = [:] }
         var found: [Language: [String]] = [.en: base]
         synonyms = found
-        let client = client
+        let client = settings.settings.translationEngine
         let cache = synonymCache
         let context = Synonyms.context(word: english, body: entries[.en]?.body)
         async let polish = Self.translated(base, to: .pl, word: english, context: context, client: client, key: key, cache: cache)
@@ -244,7 +243,7 @@ final class TranslatorModel: ObservableObject {
 
     /// DeepL's translations of the English synonyms, nil when the request fails.
     private static func translated(_ base: [String], to language: Language, word: String, context: String,
-                                   client: DeepLClient, key: String, cache: [String: [String]]) async -> [String]? {
+                                   client: any TranslationEngine, key: String, cache: [String: [String]]) async -> [String]? {
         if let hit = cache["\(language.rawValue):\(word.lowercased())"] { return hit }
         guard let translations = try? await client.translate(base, to: language, from: .en, key: key, context: context)
         else { return nil }
