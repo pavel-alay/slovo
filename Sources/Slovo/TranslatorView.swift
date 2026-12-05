@@ -103,7 +103,6 @@ struct TranslatorView: View {
     private func row(_ row: TranslatorModel.Row) -> some View {
         PickerRow(selected: row.language == model.selected, palette: palette) {
             HStack(spacing: PickerMetrics.columnSpacing) {
-                PickerBadge(row.language.badge, width: 30, palette: palette, emphasized: row.language == model.selected)
                 switch row.state {
                 case .failed(let message):
                     Text(message).foregroundStyle(Color(nsColor: .systemRed)).lineLimit(1)
@@ -171,12 +170,13 @@ struct TranslatorView: View {
     private var hints: [ShortcutHint] {
         let paste = store.settings.returnAction == .paste
         var list: [ShortcutHint] = [.init("↩", paste ? "paste" : "copy"), .init("⌘↩", paste ? "copy" : "paste")]
+        // The rows carry no language badge: these say which source ⌘1-⌘3 force.
+        list += [.init("⌘1", "EN"), .init("⌘2", "PL"), .init("⌘3", "RU")]
         if model.hasSuggestion { list.append(.init("⇥", model.layoutFix != nil ? "take layout fix" : "take correction")) }
         if store.settings.learnEnabled { list.append(.init("⌘L", "learn")) }
         list.append(.init("⌘D", model.showsDetail ? "hide details" : "details"))
         if model.showsDetail { list.append(.init("⌘↑↓", "scroll details")) }
         if model.entry != nil { list.append(.init("⌘O", "Dictionary")) }
-        list.append(.init("⌘1 ⌘2 ⌘3", "source EN PL RU"))
         return list
     }
 }

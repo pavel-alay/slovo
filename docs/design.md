@@ -41,12 +41,12 @@ Top to bottom:
 1. The text field (`PickerSearchField`), with the last text selected.
 2. "Layout: привет" when the text was typed on the wrong layout, otherwise "Corrected: receive the package" with the
    changed words marked, only when the spell checker changed something.
-3. Three rows, always in the order EN, PL, RU. The source row is marked "typed" and shows the corrected text;
+3. Three rows, always in the order EN, PL, RU, without language badges. The source row is marked "typed" and shows the corrected text;
    the others show translations, a spinner while they come, or the error.
 4. For one word: the detail pane on the right with the selected row's entry (dictionary name, pronunciation for English).
    For long text (any row over 100 characters) the detail pane shows the selected row in full. ⌘D toggles the pane.
    The pane is always 280 points tall, whatever the entry; longer entries scroll.
-5. `ShortcutFooter`: ↩ copy, ⌘↩ paste, ⇥ take layout fix / correction, ⌘L learn (when learn is on), ⌘D details, ⌘↑ ⌘↓ scroll details, ⌘, settings.
+5. `ShortcutFooter`: ↩ copy, ⌘↩ paste, ⌘1 EN ⌘2 PL ⌘3 RU, ⇥ take layout fix / correction, ⌘L learn (when learn is on), ⌘D details, ⌘↑ ⌘↓ scroll details, ⌘, settings.
 
 Esc, ⌘W and focus loss close the panel; the text stays for the next open.
 
