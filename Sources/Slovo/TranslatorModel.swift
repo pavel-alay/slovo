@@ -62,7 +62,9 @@ final class TranslatorModel: ObservableObject {
     var learnEntry: LearnEntry? {
         guard !rows.isEmpty, rows.allSatisfy({ $0.state == .done || $0.state == .typed }) else { return nil }
         let texts = Dictionary(uniqueKeysWithValues: rows.map { ($0.language, $0.text) })
-        return LearnEntry(source: source, texts: texts, pronunciation: entries[.en]?.pronunciation)
+        // The entry of "we lose" is that of "lose": its pronunciation does not fit the card.
+        let english = rows.first { $0.language == .en }.flatMap(oneWord)
+        return LearnEntry(source: source, texts: texts, pronunciation: english == nil ? nil : entries[.en]?.pronunciation)
     }
 
     func move(_ step: Int) {
@@ -217,16 +219,16 @@ final class TranslatorModel: ObservableObject {
     private func lookUp() {
         var found: [Language: DictionaryEntry] = [:]
         for row in rows where settings.settings.dictionaries.contains(row.language) {
-            guard let word = oneWord(row) else { continue }
+            guard let word = row.language == .en ? englishWord() : oneWord(row) else { continue }
             found[row.language] = DictionaryService.entry(for: word.lowercased(), language: row.language,
                                                           pronunciation: settings.settings.pronunciation)
         }
         entries = found
     }
 
-    /// The English word to find synonyms of: the English row's one word or, when the typed word became a phrase
-    /// ("теряем" → "we lose"), the phrase's one content word ("lose").
-    private func synonymWord() -> String? {
+    /// The English word for the dictionary and synonyms: the English row's one word or, when the typed word
+    /// became a phrase ("теряем" → "we lose"), the phrase's one content word ("lose").
+    private func englishWord() -> String? {
         guard let englishRow = rows.first(where: { $0.language == .en }) else { return nil }
         if let word = oneWord(englishRow) { return word }
         guard englishRow.state == .done, let typed = rows.first(where: { $0.state == .typed }), oneWord(typed) != nil
@@ -236,7 +238,7 @@ final class TranslatorModel: ObservableObject {
 
     /// English synonyms from the thesaurus at once; Polish and Russian ones are DeepL's translations of them.
     private func findSynonyms(key: String) async {
-        guard settings.settings.synonyms, let english = synonymWord() else { return synonyms = [:] }
+        guard settings.settings.synonyms, let english = englishWord() else { return synonyms = [:] }
         let base = DictionaryService.synonyms(of: english.lowercased())
         guard !base.isEmpty else { return synonyms = [:] }
         var found: [Language: [String]] = [.en: base]

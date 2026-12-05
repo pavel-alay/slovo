@@ -128,7 +128,9 @@ follow it.
 ### 5. Dictionaries
 
 Each row that holds a single word gets an entry from a macOS dictionary of its language; the detail pane
-shows the entry of the selected row.
+shows the entry of the selected row. When one typed word becomes an English phrase ("теряем" → "we lose"), the
+English row gets the entry of the phrase's only content word ("lose"), as for synonyms below; a learned card then
+has no pronunciation, which would not fit the phrase.
 
 | Language | Dictionary, then the fallback |
 |---|---|
