@@ -59,6 +59,10 @@ Slovo watches `config.json`: hand edits apply at once.
 | ⌘L | Learn: add the entry to `learn.csv`, or remove it (when learn is on) |
 | ⌘O | Open the word in Dictionary.app |
 | ⌘, | Settings |
+| Esc, ⌘W | Close; a click in another app or ⌘⇥ closes too |
+
+The panel stays open while another app's panel has the keyboard: Clipbawd's ↩ pastes into Slovo's field, and
+the keyboard comes back when that panel closes.
 
 ## Language detection
 

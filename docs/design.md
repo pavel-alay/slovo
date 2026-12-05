@@ -51,7 +51,10 @@ Top to bottom:
    The pane is always 280 points tall, whatever the entry; longer entries scroll.
 5. `ShortcutFooter`: ↩ copy, ⌘↩ paste, ⌘1 EN ⌘2 PL ⌘3 RU, ⇥ take layout fix / correction, ⌘L learn (when learn is on), ⌘D details, ⌘↑ ⌘↓ scroll details, ⌘, settings.
 
-Esc, ⌘W and focus loss close the panel; the text stays for the next open.
+Esc, ⌘W, a click in another app and ⌘⇥ close the panel; the text stays for the next open. Slovo is the active app
+while the panel is open, so another app's panel (Clipbawd, a launcher's menu) can take the keyboard for a while:
+the panel stays, Clipbawd's ↩ pastes into it, and the keyboard comes back when that panel closes. Closing gives
+the keyboard back to the app you were in.
 
 ## Components
 

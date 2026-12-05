@@ -21,8 +21,6 @@ final class TranslatorPanel {
     private let log = BobukLog.logger("panel")
     /// When the panel was last closed, for `forgetAfterMinutes`.
     private var closedAt: Date?
-    /// Global monitor for input that goes to other apps while the panel is open.
-    private var focusMonitor: Any?
     var openSettings: () -> Void = {}
 
     init(store: SettingsStore, theme: ThemeStore) {
@@ -43,10 +41,12 @@ final class TranslatorPanel {
         render()
         let size = NSSize(width: currentWidth, height: hosting?.fittingSize.height ?? 160)
         panel.place(size: size, anchor: .upper())
+        // Slovo becomes the active app: another app's panel (Clipbawd) then takes Slovo for the app in
+        // front, pastes into it, and gives the keyboard back to this panel when it closes.
+        AppActivation.activate()
         panel.makeKeyAndOrderFront(nil)
         refit()
         MemoryLog.note("panel open")
-        watchFocus()
     }
 
     /// For MemoryCheck: the real panel and its updates, off screen, never key.
@@ -64,41 +64,29 @@ final class TranslatorPanel {
         refit()
     }
 
-    func close() {
+    /// `returnFocus`: the app you were in gets the keyboard back (Slovo is active while the panel is open).
+    func close(returnFocus: Bool = true) {
         guard let panel, panel.isVisible else { return }
         panel.orderOut(nil)
         MemoryLog.note("panel closed")
-        if let focusMonitor { NSEvent.removeMonitor(focusMonitor) }
-        focusMonitor = nil
         closedAt = Date()
-    }
-
-    /// Another app's non-activating panel (a launcher's menu, say) can take the keyboard without this
-    /// panel resigning key: it would stay on screen and get no keys. A click or a key that goes to another app
-    /// means it lost the keyboard, so it closes. macOS reports others' clicks to any app; others' keys only
-    /// with the Accessibility permission (the one ⌘↩ paste uses).
-    private func watchFocus() {
-        guard focusMonitor == nil else { return }
-        focusMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
-        ) { [weak self] event in
-            MainActor.assumeIsolated {
-                guard let self, self.panel?.isVisible == true else { return }
-                self.log.notice("closed: \(event.type == .keyDown ? "a key" : "a click", privacy: .public) went to another app")
-                self.close()
-            }
-        }
-        log.notice("watching focus; others' keys seen: \(AccessibilityPermission.isTrusted)")
+        if returnFocus, NSApp.isActive { paster.previousApp?.activate() }
     }
 
     private var currentWidth: CGFloat { model.showsDetail ? TranslatorView.wideWidth : TranslatorView.width }
 
     private func makePanel() -> BobukPanel {
-        let panel = BobukPanel(kind: .launcher)
+        // Activating, so it closes when Slovo stops being the active app (a click in another app, ⌘⇥), not
+        // when another app's non-activating panel takes the keyboard for a while (Clipbawd, a launcher's menu).
+        let panel = BobukPanel(kind: .prompt)
+        panel.level = .popUpMenu
+        panel.dismissesOnResignKey = false
+        panel.routesEditCommands = true
+        panel.swallowsOtherCommandKeys = true
         panel.bindTheme(theme)
         panel.onDismiss = { [weak self] reason in
-            self?.log.notice("dismiss: \(String(describing: reason), privacy: .public) key window \(NSApp.keyWindow?.title ?? "none", privacy: .public)")
-            self?.close()
+            self?.log.notice("dismiss: \(String(describing: reason), privacy: .public)")
+            self?.close(returnFocus: reason != .appDeactivated)
         }
         panel.onCommandKey = { [weak self] event, command in self?.commandKey(event, command) ?? false }
         let hosting = NSHostingView(rootView: view())
@@ -163,7 +151,7 @@ final class TranslatorPanel {
     }
 
     private func settings() {
-        close()
+        close(returnFocus: false)
         openSettings()
     }
 
@@ -209,7 +197,7 @@ final class TranslatorPanel {
     private func openInDictionary() {
         guard let word = model.entry?.headword.replacingOccurrences(of: "·", with: ""),
               let url = URL(string: "dict://" + (word.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? word)) else { return }
-        close()
+        close(returnFocus: false)
         NSWorkspace.shared.open(url)
     }
 }
