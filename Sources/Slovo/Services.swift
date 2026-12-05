@@ -35,29 +35,19 @@ enum SpellService {
         return Correction.apply(found, to: text)
     }
 
-    /// The number of misspelled words of `text` in `language`.
-    static func misspelledCount(_ text: String, language: Language) -> Int {
-        let checker = NSSpellChecker.shared
-        let length = (text as NSString).length
-        var count = 0
-        var start = 0
-        while start < length {
-            let range = checker.checkSpelling(of: text, startingAt: start, language: language.spellCode, wrap: false,
-                                              inSpellDocumentWithTag: 0, wordCount: nil)
-            guard range.location != NSNotFound, range.length > 0 else { break }
-            count += 1
-            start = NSMaxRange(range)
+    /// True when the spell checker knows the word: Russian for Cyrillic, English or Polish otherwise.
+    static func isWord(_ word: String) -> Bool {
+        let cyrillic = word.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) }
+        let languages: [Language] = cyrillic ? [.ru] : [.en, .pl]
+        return languages.contains { language in
+            NSSpellChecker.shared.checkSpelling(of: word, startingAt: 0, language: language.spellCode, wrap: false,
+                                                inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
         }
-        return count
     }
 
-    static func wordCount(_ text: String) -> Int {
-        max(0, NSSpellChecker.shared.countWords(in: text, language: nil))
-    }
-
-    /// Text re-typed on the other keyboard layout, when that reads better than what was typed.
+    /// The text with words typed on the wrong keyboard layout re-typed, when there are any.
     static func layoutFix(_ text: String) -> String? {
-        LayoutFix.suggestion(for: text, misspelled: { misspelledCount($0, language: $1) }, words: wordCount)
+        LayoutFix.fix(text, keymaps: KeyboardLayouts.enabled, isWord: isWord)
     }
 }
 

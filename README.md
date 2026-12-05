@@ -1,0 +1,101 @@
+# Slovo
+
+A macOS menu bar app that translates between English, Polish and Russian through DeepL while you type.
+Built on BobukKit. The design and its decisions are in [docs/design.md](docs/design.md).
+
+## Build
+
+```sh
+swift build -c release   # .build/release/Slovo
+swift test               # SlovoCore
+```
+
+Settings, including the DeepL key, are in `~/.config/slovo/config.json` (mode 600). `SLOVO_CONFIG` points
+to another file for manual checks.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| ↑ ↓ | Select a row |
+| ↩ / ⌘↩ | Copy / paste the selected row (swapped by a setting) |
+| ⌥↩ | Translate what you typed, without the layout fix or the correction |
+| ⇥ | Put the layout fix or the correction into the field |
+| ⌘1 ⌘2 ⌘3 | Treat the text as English / Polish / Russian until the field is cleared |
+| ⌘D | Show or hide the detail pane |
+| ⌘↑ ⌘↓ | Scroll the detail pane |
+| ⌘L | Learn: add the entry to `learn.csv`, or remove it (when learn is on) |
+| ⌘O | Open the word in Dictionary.app |
+| ⌘, | Settings |
+
+## Language detection
+
+Each pause in typing (200 ms for text longer than 15 characters, 500 ms otherwise) runs
+these steps in order. Nothing leaves the Mac before step 4.
+
+### 1. Wrong keyboard layout
+
+Text typed while the wrong layout was active ("ghbdtn" for "привет", "ыфафкш" for "safari") is fixed
+word by word. It follows the base detector of [keyswitch](https://github.com/olegius88/keyswitch),
+without its statistical models.
+
+- **Layouts.** The layouts enabled in System Settings › Keyboard › Input Sources, read again each time
+  the panel opens. For each one Slovo asks macOS (`UCKeyTranslate`) what every key of the main block gives,
+  unmodified, with Shift, with Option and with both. QWERTY, Colemak, Dvorak, ЙЦУКЕН (Russian - PC or
+  the Mac Russian layout), Polish Pro and custom layouts all work the same way. Fixes happen only between
+  layouts that are enabled; with one layout there is nothing to fix.
+- **Words that stay as typed:**
+  - words the spell checker knows (Russian for Cyrillic words, English or Polish for the others);
+  - technical words: with digits, `_`, `@`, `/` or `\`, camelCase, or all capitals (`API`, `URL`).
+- **Other words** are typed again on every other enabled layout: same keys, same Shift and Option.
+  The first result the spell checker knows replaces the word. Case comes along with Shift:
+  "Ghbdtn" becomes "Привет".
+- **Punctuation keys** are letters on some layouts ("," is "б" on ЙЦУКЕН). Inside a word they are
+  always typed again ("k.,jdm" → "любовь"). At the start or end of a word they change only into a
+  letter, and only when that gives a known word: "Ghbdtn," → "Привет,", "[jhjij." → "хорошо.",
+  "ltkf?" → "дела?".
+- **One-letter words** change only when a longer word in the same text changed, so "z" alone stays
+  but "z nt,z k.,k." becomes "я тебя люблю" on ЙЦУКЕН.
+
+When a word changes, the panel shows a "Layout:" line and Slovo works with the fixed text. ⇥ puts it into
+the field; ⌥↩ translates what you typed.
+
+### 2. Source language
+
+The local guess, from the (fixed) text:
+
+1. No letters: English.
+2. At least half of the letters are Cyrillic: Russian.
+3. Any Polish letter (ą ć ę ł ń ó ś ź ż): Polish.
+4. Otherwise Apple's NaturalLanguage recognizer, limited to English and Polish: Polish when it is more
+   than 60% sure, English otherwise. Polish without diacritics ("dzien dobry") is recognized here.
+
+⌘1, ⌘2 and ⌘3 replace the guess with English, Polish or Russian until the field is cleared. Use them for
+words that are the same in two languages ("kot", "most").
+
+### 3. Spelling
+
+The macOS spell checker (`NSSpellChecker`) checks the text in the guessed language and replaces each
+misspelled word with its best guess. When anything changes, the panel shows a "Corrected:" line with the
+changed words marked, and Slovo translates the corrected text. ⇥ puts the correction into the field;
+⌥↩ translates what you typed. A layout fix takes the place of the correction: both are not shown at once.
+
+### 4. DeepL
+
+Slovo sends the text to DeepL twice, once for each of the other two languages, without a source
+language (unless ⌘1-⌘3 set one). When DeepL detects a different language than the local guess, Slovo
+starts over once with DeepL's language as the source: the rows, the spelling check and the dictionaries
+follow it.
+
+### 5. Dictionaries
+
+Each row that holds a single word gets an entry from a macOS dictionary of its language; the detail pane
+shows the entry of the selected row.
+
+| Language | Dictionary, then the fallback |
+|---|---|
+| English | New Oxford American Dictionary, or Oxford Dictionary of English when British pronunciation is set (falls back to the American one when it is not downloaded) |
+| Polish | Uniwersalny słownik języka polskiego, then Oxford PWN Polish-English |
+| Russian | Толковый словарь русского языка, then Oxford Russian Dictionary |
+
+Dictionaries are downloaded in Dictionary.app › Settings.

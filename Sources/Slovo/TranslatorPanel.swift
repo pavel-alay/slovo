@@ -35,6 +35,7 @@ final class TranslatorPanel {
     func show() {
         let panel = panel ?? makePanel()
         if store.settings.forgets(closedAt: closedAt, now: Date()) { model.text = "" }
+        KeyboardLayouts.reload()
         focusToken += 1
         render()
         let size = NSSize(width: currentWidth, height: hosting?.fittingSize.height ?? 160)
@@ -79,10 +80,32 @@ final class TranslatorPanel {
                        actions: PanelActions(primary: { [weak self] in self?.returnKey(command: false) },
                                              secondary: { [weak self] in self?.returnKey(command: true) },
                                              close: { [weak self] in self?.close() },
-                                             openSettings: { [weak self] in self?.settings() }))
+                                             openSettings: { [weak self] in self?.settings() },
+                                             scrollDetail: { [weak self] in self?.scrollDetail($0) }))
     }
 
     private func render() { hosting?.rootView = view() }
+
+    /// ⌘↑ / ⌘↓: the detail pane, the only scroll view of the panel, moves by most of a page.
+    private func scrollDetail(_ step: Int) {
+        guard let hosting, let scroll = Self.scrollViews(in: hosting).first(where: Self.overflows),
+              let document = scroll.documentView else { return }
+        let clip = scroll.contentView
+        let page = clip.bounds.height * 0.85 * CGFloat(step)
+        let limit = max(0, document.frame.height - clip.bounds.height)
+        var origin = clip.bounds.origin
+        origin.y = min(limit, max(0, origin.y + (document.isFlipped ? page : -page)))
+        clip.scroll(to: origin)
+        scroll.reflectScrolledClipView(clip)
+    }
+
+    private static func overflows(_ scroll: NSScrollView) -> Bool {
+        (scroll.documentView?.frame.height ?? 0) > scroll.contentView.bounds.height + 1
+    }
+
+    private static func scrollViews(in view: NSView) -> [NSScrollView] {
+        view.subviews.flatMap { subview in (subview as? NSScrollView).map { [$0] } ?? scrollViews(in: subview) }
+    }
 
     private func refit() {
         guard let panel, let hosting, panel.isVisible else { return }

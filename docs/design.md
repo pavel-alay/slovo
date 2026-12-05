@@ -14,7 +14,7 @@ Bundle id `by.alay.slovo`. Built on BobukKit, vendored in `Vendor/BobukKit`.
 | Timing | 200 ms after a pause when the text is longer than 15 characters, 500 ms otherwise. Return translates at once. A new keystroke cancels requests in flight. |
 | Return | Return copies the selected row and closes; ⌘Return pastes it into the app you were in. A setting swaps the two. Pasting needs the Accessibility permission. |
 | Correction | macOS spell checker (NSSpellChecker) in the detected language (EN, PL or RU). Slovo translates the corrected text and shows a "Corrected:" line with the changed words marked. Tab puts the correction into the field; ⌥Return translates what you typed instead. |
-| Wrong layout | Text typed on the other keyboard layout (US ↔ Russian - PC, "ghbdtn" → "привет") is detected with the spell checker: most words misspelled as typed, at most a third after swapping. Slovo translates the swapped text and shows a "Layout:" line; Tab puts it into the field, ⌥Return translates what you typed. |
+| Wrong layout | Word by word, between the keyboard layouts enabled in macOS (key maps from `UCKeyTranslate`, so QWERTY, Colemak, ЙЦУКЕН and custom layouts alike). A word the spell checker does not know, and that does not look technical, is typed again on each other layout; the first known result replaces it. Slovo translates the fixed text and shows a "Layout:" line; Tab puts it into the field, ⌥Return translates what you typed. Details in the README. |
 | Dictionary | Each row that holds one word gets an entry from a dictionary of its language: New Oxford American (or Oxford Dictionary of English), Uniwersalny słownik języka polskiego, Толковый словарь русского языка; the Oxford bilingual dictionaries when those are missing. The detail pane shows the selected row's entry. No speech. |
 | Learn | Off by default. When on, ⌘L appends the entry to an Anki-ready CSV; ⌘L again on a saved entry removes it. Settings has "Reveal in Finder". |
 | DeepL key | Entered in Settings, saved in `config.json` (mode 600). The Keychain may come back later. Keys ending in `:fx` use `api-free.deepl.com`, others `api.deepl.com`. |
@@ -43,7 +43,7 @@ Top to bottom:
    the others show translations, a spinner while they come, or the error.
 4. For one word: the detail pane on the right with the selected row's entry (dictionary name, pronunciation for English).
    For long text (any row over 100 characters) the detail pane shows the selected row in full. ⌘D toggles the pane.
-5. `ShortcutFooter`: ↩ copy, ⌘↩ paste, ⇥ take layout fix / correction, ⌘L learn (when learn is on), ⌘D details, ⌘, settings.
+5. `ShortcutFooter`: ↩ copy, ⌘↩ paste, ⇥ take layout fix / correction, ⌘L learn (when learn is on), ⌘D details, ⌘↑ ⌘↓ scroll details, ⌘, settings.
 
 Esc, ⌘W and focus loss close the panel; the text stays for the next open.
 

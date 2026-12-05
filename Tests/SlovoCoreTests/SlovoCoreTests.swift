@@ -151,41 +151,58 @@ import Testing
 }
 
 @Suite struct LayoutFixTests {
-    /// A toy spell checker: knows a few words per language.
-    private let known: [Language: Set<String>] = [
-        .en: ["safari", "hello", "world", "cat"],
-        .pl: ["kot"],
-        .ru: ["привет", "мир", "кот"],
-    ]
-    private func misspelled(_ text: String, _ language: Language) -> Int {
-        words(text).filter { !(known[language] ?? []).contains($0.lowercased()) }.count
+    /// Key code = position in the row strings; shifted keys use modifier 2.
+    static func keymap(_ id: String, _ plain: String, _ shifted: String) -> Keymap {
+        let keys = plain.enumerated().map { (Keymap.Key(code: UInt16($0.offset), modifiers: 0), $0.element) }
+            + shifted.enumerated().map { (Keymap.Key(code: UInt16($0.offset), modifiers: 2), $0.element) }
+        return Keymap(id: id, keys: keys)
     }
-    private func words(_ text: String) -> [String] {
-        text.split(whereSeparator: { !$0.isLetter }).map(String.init)
-    }
-    private func suggest(_ text: String) -> String? {
-        LayoutFix.suggestion(for: text, misspelled: misspelled, words: { words($0).count })
+    static let us = keymap("us", "qwertyuiop[]asdfghjkl;'zxcvbnm,./`", "QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>?~")
+    static let colemak = keymap("colemak", "qwfpgjluy;[]arstdhneio'zxcvbkm,./`", "QWFPGJLUY:{}ARSTDHNEIO\"ZXCVBKM<>?~")
+    static let russian = keymap("ru", "йцукенгшщзхъфывапролджэячсмитьбю.ё", "ЙЦУКЕНГШЩЗХЪФЫВАПРОЛДЖЭЯЧСМИТЬБЮ,Ё")
+
+    /// A toy spell checker.
+    private static let words: Set<String> = ["safari", "hello", "world", "send", "привет", "мир", "как", "дела",
+                                             "любовь", "хорошо", "я", "тебя", "люблю", "zażółć"]
+    private func fix(_ text: String, _ keymaps: [Keymap] = [us, colemak, russian]) -> String? {
+        LayoutFix.fix(text, keymaps: keymaps) { Self.words.contains($0.lowercased()) }
     }
 
-    @Test func swapsBothWaysKeepingCase() {
-        #expect(LayoutFix.swapped("Ghbdtn")?.text == "Привет")
-        #expect(LayoutFix.swapped("Ghbdtn")?.language == .ru)
-        #expect(LayoutFix.swapped("ЫФАФКШ")?.text == "SAFARI")
-        #expect(LayoutFix.swapped("123") == nil)
+    @Test func retypesBetweenLatinAndCyrillic() {
+        #expect(fix("ghbdtn vbh") == "привет мир")
+        let greeting = fix("Ghbdtn, rfr ltkf?")
+        #expect(greeting == "Привет, как дела?", "\(greeting ?? "nil")")
+        #expect(fix("ыфафкш") == "safari")
+        #expect(fix("k.,jdm [jhjij.") == "любовь хорошо.")
     }
 
-    @Test func punctuationKeysAreLettersOnlyInsideWords() {
-        #expect(LayoutFix.swapped("Ghbdtn, rfr ltkf?")?.text == "Привет, как дела?")
-        #expect(LayoutFix.swapped("k.,jdm")?.text == "любовь")
-        #expect(LayoutFix.swapped("[jhjij.")?.text == "хорошо.")
+    @Test func retypesBetweenLatinLayouts() {
+        // "hello" typed on Colemak while QWERTY was active, and back.
+        #expect(fix("hkuu;") == "hello")
+        #expect(fix("hfiiy") == "hello")
+        #expect(fix("hkssr") == nil)  // no layout makes it a word
+        #expect(fix("hello world") == nil)
     }
 
-    @Test func suggestsOnlyWhenTheSwapReadsBetter() {
-        #expect(suggest("ghbdtn vbh") == "привет мир")
-        #expect(suggest("ыфафкш") == "safari")
-        #expect(suggest("hello world") == nil)
-        #expect(suggest("привет") == nil)
-        #expect(suggest("qqq zzz") == nil)
+    @Test func onlyWrongWordsChange() {
+        #expect(fix("send ghbdtn") == "send привет")
+        #expect(fix("zażółć") == nil)
+    }
+
+    @Test func oneLetterWordsFollowTheOthers() {
+        #expect(fix("z nt,z k.,k.") == "я тебя люблю")
+        #expect(fix("z") == nil)
+    }
+
+    @Test func technicalWordsStay() {
+        #expect(fix("ghbdtn_1") == nil)
+        #expect(fix("GHBDTN") == nil)
+        #expect(fix("ghbDtn") == nil)
+        #expect(fix("a/ghbdtn") == nil)
+    }
+
+    @Test func needsTwoLayouts() {
+        #expect(fix("ghbdtn", [Self.us]) == nil)
     }
 }
 

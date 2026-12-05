@@ -9,6 +9,7 @@ struct PanelActions {
     var secondary: () -> Void
     var close: () -> Void
     var openSettings: () -> Void
+    var scrollDetail: (Int) -> Void
 }
 
 struct TranslatorView: View {
@@ -28,7 +29,7 @@ struct TranslatorView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             InputField(text: $model.text, palette: palette, focusToken: focusToken,
-                       onMove: model.move, onReturn: actions.primary,
+                       onMove: model.move, onScroll: actions.scrollDetail, onReturn: actions.primary,
                        onOptionReturn: { model.translateNow(asTyped: true) },
                        onTab: model.takeCorrection, onCancel: actions.close)
                 .frame(height: 30)
@@ -161,6 +162,7 @@ struct TranslatorView: View {
         if model.hasSuggestion { list.append(.init("⇥", model.layoutFix != nil ? "take layout fix" : "take correction")) }
         if store.settings.learnEnabled { list.append(.init("⌘L", "learn")) }
         list.append(.init("⌘D", model.showsDetail ? "hide details" : "details"))
+        if model.showsDetail { list.append(.init("⌘↑↓", "scroll details")) }
         if model.entry != nil { list.append(.init("⌘O", "Dictionary")) }
         list.append(.init("⌘1 ⌘2 ⌘3", "source EN PL RU"))
         return list

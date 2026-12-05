@@ -1,5 +1,5 @@
 // The text field of the panel: a plain NSTextField (any layout, input methods, editing), from which
-// only ↑ ↓ ↩ ⌥↩ ⇥ and Esc are taken, never while an input method composes.
+// only ↑ ↓ ⌘↑ ⌘↓ ↩ ⌥↩ ⇥ and Esc are taken, never while an input method composes.
 import AppKit
 import BobukUI
 import SwiftUI
@@ -10,6 +10,8 @@ struct InputField: NSViewRepresentable {
     /// Changing it focuses the field and selects its text.
     var focusToken: Int
     var onMove: (Int) -> Void
+    /// ⌘↑ -1, ⌘↓ 1.
+    var onScroll: (Int) -> Void
     var onReturn: () -> Void
     var onOptionReturn: () -> Void
     var onTab: () -> Void
@@ -69,6 +71,8 @@ struct InputField: NSViewRepresentable {
             switch selector {
             case #selector(NSResponder.moveUp(_:)): parent.onMove(-1)
             case #selector(NSResponder.moveDown(_:)): parent.onMove(1)
+            case #selector(NSResponder.moveToBeginningOfDocument(_:)): parent.onScroll(-1)
+            case #selector(NSResponder.moveToEndOfDocument(_:)): parent.onScroll(1)
             case #selector(NSResponder.insertNewline(_:)): parent.onReturn()
             case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)): parent.onOptionReturn()
             case #selector(NSResponder.insertTab(_:)): parent.onTab()
