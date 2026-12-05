@@ -1,0 +1,182 @@
+// The panel's state: the text, the correction, one row per language and the dictionary entry.
+// Each change waits for a pause (TranslateTiming), then translates; a newer change cancels the run.
+import Foundation
+import SlovoCore
+
+@MainActor
+final class TranslatorModel: ObservableObject {
+    struct Row: Identifiable, Equatable {
+        enum State: Equatable { case typed, loading, done, failed(String) }
+        var language: Language
+        var text = ""
+        var state = State.loading
+        var id: Language { language }
+    }
+
+    enum Problem: Equatable { case noKey, other(String) }
+
+    @Published var text = "" { didSet { if text != oldValue { textChanged() } } }
+    @Published private(set) var correction: Correction?
+    @Published private(set) var rows: [Row] = []
+    @Published var selected: Language = .pl
+    @Published private(set) var source: Language = .en
+    /// Set by ⌘1/⌘2/⌘3; cleared with the field.
+    @Published private(set) var forcedSource: Language?
+    @Published private(set) var entry: DictionaryEntry?
+    @Published private(set) var problem: Problem?
+    /// ⌘D flips what the content would choose.
+    @Published var detailFlipped = false
+
+    let settings: SettingsStore
+    private let client = DeepLClient()
+    private var task: Task<Void, Never>?
+
+    init(settings: SettingsStore) { self.settings = settings }
+
+    var showsDetail: Bool {
+        guard !rows.isEmpty else { return false }
+        let automatic = entry != nil || rows.contains { $0.text.count > 100 }
+        return automatic != detailFlipped
+    }
+
+    var selectedRow: Row? { rows.first { $0.language == selected } }
+
+    /// The text of the selected row, when there is something to copy.
+    var selectedText: String? {
+        guard let row = selectedRow, row.state == .done || row.state == .typed, !row.text.isEmpty else { return nil }
+        return row.text
+    }
+
+    var learnEntry: LearnEntry? {
+        guard !rows.isEmpty, rows.allSatisfy({ $0.state == .done || $0.state == .typed }) else { return nil }
+        let texts = Dictionary(uniqueKeysWithValues: rows.map { ($0.language, $0.text) })
+        return LearnEntry(source: source, texts: texts, pronunciation: entry?.pronunciation)
+    }
+
+    func move(_ step: Int) {
+        guard let index = rows.firstIndex(where: { $0.language == selected }), !rows.isEmpty else { return }
+        selected = rows[(index + step + rows.count) % rows.count].language
+    }
+
+    func force(_ language: Language) {
+        forcedSource = language
+        translateNow()
+    }
+
+    /// Tab: the correction goes into the field.
+    func takeCorrection() {
+        guard let correction else { return }
+        text = correction.text
+    }
+
+    func translateNow(asTyped: Bool = false) {
+        task?.cancel()
+        task = Task { await run(asTyped: asTyped) }
+    }
+
+    private func textChanged() {
+        task?.cancel()
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            forcedSource = nil
+            clear()
+            return
+        }
+        let delay = TranslateTiming.delay(for: text)
+        task = Task {
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            await run(asTyped: false)
+        }
+    }
+
+    private func clear() {
+        rows = []
+        correction = nil
+        entry = nil
+        problem = nil
+        detailFlipped = false
+    }
+
+    /// `hint`: the language DeepL detected when the local guess was wrong.
+    private func run(asTyped: Bool, hint: Language? = nil) async {
+        let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return clear() }
+        let source = forcedSource ?? hint ?? LanguageGuess.guess(raw)
+        let fixed = SpellService.correct(raw, language: source)
+        correction = !asTyped && fixed.isChanged ? fixed : nil
+        let input = correction?.text ?? raw
+        problem = nil
+        let key = settings.deepLKey
+        guard !key.isEmpty else {
+            rows = []
+            problem = .noKey
+            return
+        }
+        layout(source: source, input: input)
+        let results = await translate(input, into: targets(source), from: forcedSource ?? hint, key: key)
+        guard !Task.isCancelled else { return }
+        // DeepL knows better than the guess: start again from the language it found (once).
+        if forcedSource == nil, hint == nil,
+           let detected = results.compactMap({ try? $0.1.get().detected }).first, detected != source {
+            return await run(asTyped: asTyped, hint: detected)
+        }
+        apply(results)
+        if results.allSatisfy({ (try? $0.1.get()) == nil }), let first = results.first, case .failure(let error) = first.1,
+           !(error is DeepL.Failure) {
+            problem = .other(error.localizedDescription)
+        }
+        lookUp()
+    }
+
+    private func targets(_ source: Language) -> [Language] { Language.allCases.filter { $0 != source } }
+
+    /// Rows in EN, PL, RU order; the source row holds the input, the others keep their last text while they load.
+    private func layout(source: Language, input: String) {
+        self.source = source
+        rows = Language.allCases.map { language in
+            if language == source { return Row(language: language, text: input, state: .typed) }
+            let old = rows.first { $0.language == language && $0.state == .done }
+            return Row(language: language, text: old?.text ?? "", state: .loading)
+        }
+        if selected == source || !rows.contains(where: { $0.language == selected }) {
+            selected = targets(source).first ?? .en
+        }
+    }
+
+    private func apply(_ results: [(Language, Result<DeepL.Translation, Error>)]) {
+        for (language, result) in results {
+            guard let index = rows.firstIndex(where: { $0.language == language }), rows[index].state != .typed else { continue }
+            switch result {
+            case .success(let translation): rows[index].text = translation.text; rows[index].state = .done
+            case .failure(let error): rows[index].text = ""; rows[index].state = .failed("\(error is DeepL.Failure ? "\(error)" : error.localizedDescription)")
+            }
+        }
+    }
+
+    private func translate(_ text: String, into languages: [Language], from source: Language?, key: String) async
+        -> [(Language, Result<DeepL.Translation, Error>)] {
+        let client = client
+        return await withTaskGroup(of: (Language, Result<DeepL.Translation, Error>).self) { group in
+            for language in languages {
+                group.addTask {
+                    do { return (language, .success(try await client.translate(text, to: language, from: source, key: key))) }
+                    catch { return (language, .failure(error)) }
+                }
+            }
+            var all: [(Language, Result<DeepL.Translation, Error>)] = []
+            for await result in group { all.append(result) }
+            return all
+        }
+    }
+
+    /// The dictionary entry of one English word: the typed one or the English translation.
+    private func lookUp() {
+        let english = rows.first { $0.language == .en && ($0.state == .done || $0.state == .typed) }?.text ?? ""
+        let word = english.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        guard !word.isEmpty, !word.contains(" "), word.count <= 40 else {
+            entry = nil
+            return
+        }
+        entry = DictionaryService.entry(for: word.lowercased(), pronunciation: settings.settings.pronunciation)
+    }
+}

@@ -1,7 +1,7 @@
 import Foundation
 
 /// `~/.config/slovo/config.json`. Missing keys take their defaults, so older files keep working.
-public struct Settings: Codable, Equatable, Sendable {
+public struct SlovoSettings: Codable, Equatable, Sendable {
     public enum ReturnAction: String, Codable, Sendable {
         /// ↩ copies, ⌘↩ pastes.
         case copy
@@ -36,7 +36,7 @@ public struct Settings: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        let d = Settings()
+        let d = SlovoSettings()
         openOnReopen = try c.decodeIfPresent(Bool.self, forKey: .openOnReopen) ?? d.openOnReopen
         hotkeyEnabled = try c.decodeIfPresent(Bool.self, forKey: .hotkeyEnabled) ?? d.hotkeyEnabled
         hotkey = try c.decodeIfPresent(String.self, forKey: .hotkey) ?? d.hotkey

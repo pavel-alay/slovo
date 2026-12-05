@@ -141,8 +141,8 @@ import Testing
 
 @Suite struct SettingsTests {
     @Test func missingKeysTakeDefaults() throws {
-        let s = try JSONDecoder().decode(Settings.self, from: Data(#"{"learnEnabled":true,"returnAction":"paste"}"#.utf8))
-        var expected = Settings()
+        let s = try JSONDecoder().decode(SlovoSettings.self, from: Data(#"{"learnEnabled":true,"returnAction":"paste"}"#.utf8))
+        var expected = SlovoSettings()
         expected.learnEnabled = true
         expected.returnAction = .paste
         #expect(s == expected)

@@ -1,0 +1,141 @@
+// Shows and hides the panel, sizes it to its content with the top edge fixed, and takes its ⌘ keys.
+import AppKit
+import BobukCore
+import BobukUI
+import Combine
+import SlovoCore
+import SwiftUI
+
+@MainActor
+final class TranslatorPanel {
+    let model: TranslatorModel
+    private let store: SettingsStore
+    private let theme: ThemeStore
+    private let paster = Paster()
+    private lazy var toast = ToastController(theme: theme)
+    private var panel: BobukPanel?
+    private var hosting: NSHostingView<TranslatorView>?
+    private var focusToken = 0
+    private var changes: AnyCancellable?
+    var openSettings: () -> Void = {}
+
+    init(store: SettingsStore, theme: ThemeStore) {
+        self.store = store
+        self.theme = theme
+        model = TranslatorModel(settings: store)
+    }
+
+    var isVisible: Bool { panel?.isVisible == true }
+
+    func toggle() { isVisible ? close() : show() }
+
+    func show() {
+        let panel = panel ?? makePanel()
+        focusToken += 1
+        render()
+        let size = NSSize(width: currentWidth, height: hosting?.fittingSize.height ?? 160)
+        panel.place(size: size, anchor: .upper())
+        panel.makeKeyAndOrderFront(nil)
+        refit()
+    }
+
+    func close() { panel?.orderOut(nil) }
+
+    private var currentWidth: CGFloat { model.showsDetail ? TranslatorView.wideWidth : TranslatorView.width }
+
+    private func makePanel() -> BobukPanel {
+        let panel = BobukPanel(kind: .launcher)
+        panel.bindTheme(theme)
+        panel.onDismiss = { [weak self] _ in self?.close() }
+        panel.onCommandKey = { [weak self] event, command in self?.commandKey(event, command) ?? false }
+        let hosting = NSHostingView(rootView: view())
+        hosting.sizingOptions = []
+        panel.contentView = hosting
+        self.panel = panel
+        self.hosting = hosting
+        // Any model or settings change: new content, then the panel follows its height and width.
+        changes = model.objectWillChange.merge(with: store.objectWillChange)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.render()
+                self?.refit()
+            }
+        return panel
+    }
+
+    private func view() -> TranslatorView {
+        TranslatorView(model: model, store: store, palette: theme.pickerPalette, focusToken: focusToken,
+                       actions: PanelActions(primary: { [weak self] in self?.returnKey(command: false) },
+                                             secondary: { [weak self] in self?.returnKey(command: true) },
+                                             close: { [weak self] in self?.close() },
+                                             openSettings: { [weak self] in self?.settings() }))
+    }
+
+    private func render() { hosting?.rootView = view() }
+
+    private func refit() {
+        guard let panel, let hosting, panel.isVisible else { return }
+        hosting.layoutSubtreeIfNeeded()
+        let height = hosting.fittingSize.height
+        let width = currentWidth
+        var frame = panel.frame
+        let top = frame.maxY
+        let center = frame.midX
+        frame.size = NSSize(width: width, height: height)
+        frame.origin = NSPoint(x: center - width / 2, y: top - height)
+        guard frame != panel.frame else { return }
+        panel.setFrame(frame, display: true)
+        panel.invalidateShadow()
+    }
+
+    private func settings() {
+        close()
+        openSettings()
+    }
+
+    // MARK: Keys
+
+    private func commandKey(_ event: NSEvent, _ command: EditCommand) -> Bool {
+        if command == .commandReturn {
+            returnKey(command: true)
+            return true
+        }
+        if KeyEquivalent.isCommand(event, latin: "l") { learn(); return true }
+        if KeyEquivalent.isCommand(event, latin: "d") { model.detailFlipped.toggle(); return true }
+        if KeyEquivalent.isCommand(event, latin: ",") { settings(); return true }
+        if KeyEquivalent.isCommand(event, latin: "o") { openInDictionary(); return true }
+        for (key, language) in zip(["1", "2", "3"], Language.allCases) where KeyEquivalent.isCommand(event, latin: key) {
+            model.force(language)
+            return true
+        }
+        return false
+    }
+
+    /// ↩ and ⌘↩: copy or paste the selected row, as Settings says; while the rows are not ready, translate now.
+    private func returnKey(command: Bool) {
+        guard let text = model.selectedText, !model.rows.contains(where: { $0.state == .loading }) else {
+            model.translateNow()
+            return
+        }
+        let paste = (store.settings.returnAction == .paste) != command
+        close()
+        guard paste else { return Paster.copy(text) }
+        Task {
+            if await !paster.paste(text) {
+                toast.show("Copied. Allow Slovo in Accessibility to paste with \(command ? "⌘↩" : "↩")")
+            }
+        }
+    }
+
+    private func learn() {
+        guard store.settings.learnEnabled, let entry = model.learnEntry else { return }
+        store.toggleLearned(entry)
+    }
+
+    private func openInDictionary() {
+        guard let word = model.entry?.headword.replacingOccurrences(of: "·", with: ""),
+              let url = URL(string: "dict://" + (word.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? word)) else { return }
+        close()
+        NSWorkspace.shared.open(url)
+    }
+}

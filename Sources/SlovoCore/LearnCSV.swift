@@ -17,12 +17,12 @@ public struct LearnEntry: Equatable, Sendable {
 public enum LearnCSV {
     public static let header = "#separator:Comma\n#html:true\n#columns:Front,Back\n"
 
-    public static func front(_ entry: LearnEntry, _ side: Settings.LearnFront) -> String {
+    public static func front(_ entry: LearnEntry, _ side: SlovoSettings.LearnFront) -> String {
         let language = side == .english ? Language.en : entry.source
         return entry.texts[language] ?? ""
     }
 
-    public static func row(_ entry: LearnEntry, front side: Settings.LearnFront) -> String {
+    public static func row(_ entry: LearnEntry, front side: SlovoSettings.LearnFront) -> String {
         let frontLanguage = side == .english ? Language.en : entry.source
         var back = Language.allCases.filter { $0 != frontLanguage }.compactMap { language in
             entry.texts[language].map { "\(language.badge): \(html($0))" }

@@ -15,7 +15,7 @@ public struct DictionaryEntry: Equatable, Sendable {
     }
 
     /// Which dictionary gives the entry; the name as Dictionary Services reports it.
-    public static func dictionaryName(_ pronunciation: Settings.Pronunciation) -> String {
+    public static func dictionaryName(_ pronunciation: SlovoSettings.Pronunciation) -> String {
         switch pronunciation {
         case .american: "New Oxford American Dictionary"
         case .british: "Oxford Dictionary of English"
