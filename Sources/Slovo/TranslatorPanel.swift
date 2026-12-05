@@ -1,6 +1,7 @@
 // Shows and hides the panel, sizes it to its content with the top edge fixed, and takes its ⌘ keys.
 import AppKit
 import BobukCore
+import BobukSystem
 import BobukUI
 import Combine
 import SlovoCore
@@ -20,6 +21,8 @@ final class TranslatorPanel {
     private let log = BobukLog.logger("panel")
     /// When the panel was last closed, for `forgetAfterMinutes`.
     private var closedAt: Date?
+    /// Global monitor for input that goes to other apps while the panel is open.
+    private var focusMonitor: Any?
     var openSettings: () -> Void = {}
 
     init(store: SettingsStore, theme: ThemeStore) {
@@ -43,13 +46,63 @@ final class TranslatorPanel {
         panel.makeKeyAndOrderFront(nil)
         refit()
         MemoryLog.note("panel open")
+        watchFocus()
+    }
+
+    /// For MemoryCheck: the real panel and its updates, off screen, never key.
+    func showOffScreenForCheck() {
+        let panel = panel ?? makePanel()
+        panel.onDismiss = nil
+        render()
+        panel.setFrame(NSRect(x: -20000, y: -20000, width: currentWidth, height: 300), display: false)
+        panel.orderBack(nil)
+        refit()
+    }
+
+    /// For MemoryCheck: key events sent to this panel only (never system-wide), as if typed into the field.
+    func typeForCheck(_ text: String) {
+        guard let panel, let hosting else { return }
+        func field(in view: NSView) -> NSTextField? {
+            view.subviews.lazy.compactMap { ($0 as? NSTextField) ?? field(in: $0) }.first
+        }
+        panel.makeKey()
+        if let field = field(in: hosting) { panel.makeFirstResponder(field) }
+        for character in text.map(String.init) {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: 0,
+                                                   windowNumber: panel.windowNumber, context: nil, characters: character,
+                                                   charactersIgnoringModifiers: character, isARepeat: false, keyCode: 0)
+                else { continue }
+                panel.sendEvent(event)
+            }
+        }
     }
 
     func close() {
         guard let panel, panel.isVisible else { return }
         panel.orderOut(nil)
         MemoryLog.note("panel closed")
+        if let focusMonitor { NSEvent.removeMonitor(focusMonitor) }
+        focusMonitor = nil
         closedAt = Date()
+    }
+
+    /// Another app's non-activating panel (a launcher's menu, say) can take the keyboard without this
+    /// panel resigning key: it would stay on screen and get no keys. A click or a key that goes to another app
+    /// means it lost the keyboard, so it closes. macOS reports others' clicks to any app; others' keys only
+    /// with the Accessibility permission (the one ⌘↩ paste uses).
+    private func watchFocus() {
+        guard focusMonitor == nil else { return }
+        focusMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] event in
+            MainActor.assumeIsolated {
+                guard let self, self.panel?.isVisible == true else { return }
+                self.log.notice("closed: \(event.type == .keyDown ? "a key" : "a click", privacy: .public) went to another app")
+                self.close()
+            }
+        }
+        log.notice("watching focus; others' keys seen: \(AccessibilityPermission.isTrusted)")
     }
 
     private var currentWidth: CGFloat { model.showsDetail ? TranslatorView.wideWidth : TranslatorView.width }

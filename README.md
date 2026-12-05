@@ -10,6 +10,10 @@ swift build -c release   # .build/release/Slovo
 swift test               # SlovoCore
 ```
 
+`SLOVO_CONFIG=/tmp/x/config.json SLOVO_MEMORY_CHECK="kot,run" .build/release/Slovo` types the words into
+the real panel off screen (never key or active) and prints the footprint after each step. In normal use
+the footprint is logged under the `memory` category.
+
 Settings, including the DeepL key, are in `~/.config/slovo/config.json` (mode 600). `SLOVO_CONFIG` points
 to another file for manual checks.
 

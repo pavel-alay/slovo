@@ -86,6 +86,13 @@ final class TranslatorModel: ObservableObject {
         task = Task { await run(asTyped: asTyped) }
     }
 
+    /// For MemoryCheck: one translation, awaited.
+    func translateAndWait(_ text: String) async {
+        self.text = text
+        task?.cancel()
+        await run(asTyped: false)
+    }
+
     private func textChanged() {
         task?.cancel()
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -93,6 +100,7 @@ final class TranslatorModel: ObservableObject {
             clear()
             return
         }
+        MemoryLog.note("typed \(text.count) chars")
         let delay = TranslateTiming.delay(for: text)
         task = Task {
             try? await Task.sleep(for: delay)
@@ -130,6 +138,7 @@ final class TranslatorModel: ObservableObject {
             problem = .noKey
             return
         }
+        MemoryLog.note("checked spelling")
         layout(source: source, input: input)
         let results = await translate(input, into: targets(source), from: forcedSource ?? hint, key: key)
         guard !Task.isCancelled else { return }
@@ -138,12 +147,14 @@ final class TranslatorModel: ObservableObject {
            let detected = results.compactMap({ try? $0.1.get().detected }).first, detected != source {
             return await run(asTyped: asTyped, hint: detected)
         }
+        MemoryLog.note("DeepL answered")
         apply(results)
         if results.allSatisfy({ (try? $0.1.get()) == nil }), let first = results.first, case .failure(let error) = first.1,
            !(error is DeepL.Failure) {
             problem = .other(error.localizedDescription)
         }
         lookUp()
+        MemoryLog.note("dictionaries")
         await findSynonyms(key: key)
         MemoryLog.note("translated \(input.count) chars")
     }
