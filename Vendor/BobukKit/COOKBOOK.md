@@ -249,6 +249,11 @@ VStack(alignment: .leading, spacing: 0) {
 .pickerPanel(palette: palette)
 ```
 
+`.pickerPanel` draws the surface with SwiftUI shapes (`PickerSurfaceShape`). Use `PickerSurfaceView`
+only in AppKit panels: an NSView under SwiftUI content makes macOS map its GPU renderer, about
+100 MB per app. A test that checks a picker has its surface renders it (`cacheDisplay`) and looks
+for the accent rule in the top rows.
+
 Useful picker helpers:
 - `PickerSelection.move(selected, by: 1, count: results.count, allowsEmpty: false)` for ↑/↓ wrap-safe movement.
 - `FuzzyMatcher.filter(items, matching: query, texts: { [$0.title, $0.alias] })` for ranked filtering.
@@ -682,8 +687,8 @@ For UI sessions (`AgentChatSession`), pass `initialModel:` and `initialEffort:` 
 
 - **Agent / Model / Effort picker:** embed `AgentSettingsSection(preferences:tokens:)` inside a `ThemedSection("AI Agent", tokens:)` in Settings, or open a standalone picker window via `AgentSettingsWindowController(preferences:theme:)`. It auto-detects installed agents, installs missing ACP adapters, probes live models & effort levels via `ACPAgentPreset.probeCapabilities(...)`, and persists selections in `AgentChatPreferences`.
 - **Turnkey window & persistence:** use `AgentChatWindowController` (wraps `ChromeWindow` + `HostedWindowController` + `+` New Chat strip button + `ShortcutFooter`) and `AgentChatPreferences` (persists selected agent, model, and effort in `UserDefaults`).
-- **Text size and send key:** `.chatTextScale(_:)` (BobukUI) scales every font of the chat (transcript, headings, code and composer; `ChatTextScale` and `ChatSendKey` live in BobukCore so app configs can store them; `ChatTextScale.range` 0.8–2.0, `stepped(_:by:)` for ⌘+/⌘−). `.chatSendKey(.return)` sends on `↩` (`⇧↩`/`⌥↩` add a line, an input method's `↩` still confirms its text); the default `.commandReturn` keeps `⌘↩`. Both are environment values, so set them on the view or any ancestor.
-- **Built-in chat UX:** auto-connects on `⌘↩` from disconnected/idle state, collapsible tool/thought activity disclosure, jump-to-bottom (`↓`) pill when scrolled up, drag-and-drop files or paste images (`ACPAttachment`), `Regenerate` on the last reply, and `↑`/`↓` prompt history recall.
+- **Text size and send key:** `.chatTextScale(_:)` (BobukUI) scales every font of the chat (transcript, headings, code and composer; `ChatTextScale` and `ChatSendKey` live in BobukCore so app configs can store them; `ChatTextScale.range` 0.8–2.0, `stepped(_:by:)` for ⌘+/⌘−). `.chatSendKey(.return)` sends on `↩` (`⇧↩`/`⌥↩` add a line: the composer inserts it itself, because the SwiftUI `TextField` does not; an input method's `↩` still confirms its text; `ChatSendKey.returnAction(…)` holds the rule); the default `.commandReturn` keeps `⌘↩` and `↩`/`⇧↩` add a line the same way. Both are environment values, so set them on the view or any ancestor.
+- **Built-in chat UX:** auto-connects on `⌘↩` from disconnected/idle state, collapsible tool/thought activity disclosure, jump-to-bottom (`↓`) pill when scrolled up, drag-and-drop files or paste images (`ACPAttachment`; `⌘V` with an image and no text on the clipboard attaches it, since the composer field pastes only text), `Regenerate` on the last reply, and `↑`/`↓` prompt history recall.
 - **Markdown & raw copy:** `AgentChatView` renders Markdown (headings, lists, tables, horizontal rules, blockquotes, inline styles, and fenced code blocks with a per-block Copy button). Every message supports text selection, hover **Copy Markdown**, right-click **Copy Markdown**, and **double-click** to copy the exact raw Markdown as plain text (`NSPasteboard.PasteboardType.string`, never RTF).
 - **No credentials in BobukKit:** the local CLI must already be authenticated in Terminal; `ACPClient` maps `-32000` auth errors to `ACPError.authenticationRequired`.
 - **Complete replies only:** `chat.lastReply` is populated only after `stopReason == "end_turn"` with non-empty text, never on cancelled or truncated turns. Always validate it before deriving app actions, and never execute it as code.
