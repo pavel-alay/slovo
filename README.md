@@ -132,7 +132,10 @@ When the English row holds one word, each row shows up to six synonyms after its
 - English: the first sense of the word in Oxford American Writer's Thesaurus (or Oxford Thesaurus of
   English), single words first. Labelled synonyms (informal, archaic, Brit. …) and names are left out.
 - Polish and Russian: macOS has no thesaurus for them, so Slovo sends the English synonyms to DeepL in one
-  request per language (a few dozen characters of quota) and shows the distinct translations. Answers are
+  request per language (a few dozen characters of quota) and shows the distinct translations. The request
+  carries DeepL's `context`: the word and its first sense from the English dictionary. Without it each synonym
+  is translated alone and takes its most common meaning ("delivery" of pronunciation became "dostawa",
+  shipping); with it, "wymawianie". Translations DeepL gives back in English are dropped. Answers are
   kept for the session, so retyping a word costs nothing.
 
 Settings › Dictionary › "Synonyms of one word" (`synonyms` in `config.json`) turns them off.
