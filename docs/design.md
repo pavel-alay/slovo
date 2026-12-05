@@ -43,6 +43,7 @@ Top to bottom:
    the others show translations, a spinner while they come, or the error.
 4. For one word: the detail pane on the right with the selected row's entry (dictionary name, pronunciation for English).
    For long text (any row over 100 characters) the detail pane shows the selected row in full. ⌘D toggles the pane.
+   The pane is always 280 points tall, whatever the entry; longer entries scroll.
 5. `ShortcutFooter`: ↩ copy, ⌘↩ paste, ⇥ take layout fix / correction, ⌘L learn (when learn is on), ⌘D details, ⌘↑ ⌘↓ scroll details, ⌘, settings.
 
 Esc, ⌘W and focus loss close the panel; the text stays for the next open.

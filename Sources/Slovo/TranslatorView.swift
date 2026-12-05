@@ -154,7 +154,8 @@ struct TranslatorView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 4).padding(.vertical, 4)
         }
-        .frame(maxHeight: 280)
+        // One height for every row and language, so the panel does not jump while you move between rows.
+        .frame(height: 280)
     }
 
     private var hints: [ShortcutHint] {
