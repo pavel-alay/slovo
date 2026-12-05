@@ -15,13 +15,15 @@ struct PanelActions {
 struct TranslatorView: View {
     @ObservedObject var model: TranslatorModel
     @ObservedObject var store: SettingsStore
-    let palette: PickerPalette
+    /// Read in `body`, so a theme change (or macOS turning dark) redraws the panel.
+    let theme: ThemeStore
     let focusToken: Int
     let actions: PanelActions
 
     static let width: CGFloat = 640
     static let wideWidth: CGFloat = 900
 
+    private var palette: PickerPalette { theme.pickerPalette }
     private var ink: Color { Color(nsColor: palette.text) }
     private var muted: Color { Color(nsColor: palette.secondary) }
     private var accent: Color { Color(nsColor: palette.accent) }

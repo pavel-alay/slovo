@@ -9,7 +9,9 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = SettingsStore()
+    /// Mirrors `appearance` and `theme` of config.json, both ways.
     private let theme = ThemeStore(keys: .init(appearance: "slovoAppearance", palette: "slovoPalette"))
+    private var themeObserver: NSObjectProtocol?
     private lazy var panel = TranslatorPanel(store: store, theme: theme)
     private let hotkeys = GlobalHotkeyCenter(signature: 0x534C_564F) // "SLVO"
     private var statusItem: NSStatusItem?
@@ -21,11 +23,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             win.title = "Slovo Settings"
             return win
         },
-        rootView: { [unowned self] in SettingsView(store: store, palette: theme.pickerPalette) })
+        rootView: { [unowned self] in SettingsView(store: store, theme: theme) })
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         panel.openSettings = { [weak self] in self?.showSettings() }
         store.onChange = { [weak self] old in self?.apply(old: old) }
+        themeObserver = NotificationCenter.default.addObserver(
+            forName: ThemeStore.didChangeNotification, object: theme, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveTheme() }
+        }
         makeStatusItem()
         apply(old: nil)
         // The first start without a key goes straight to Settings.
@@ -39,8 +46,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// Settings › Appearance changed the theme: write it to config.json.
+    private func saveTheme() {
+        let appearance = SlovoSettings.Appearance(rawValue: theme.appearance.rawValue) ?? .system
+        guard store.settings.appearance != appearance || store.settings.theme != theme.palette else { return }
+        store.settings.appearance = appearance
+        store.settings.theme = theme.palette
+    }
+
     private func apply(old: SlovoSettings?) {
         let settings = store.settings
+        let appearance = AppearanceChoice(rawValue: settings.appearance.rawValue) ?? .system
+        if theme.appearance != appearance { theme.appearance = appearance }
+        if theme.palette != settings.theme { theme.palette = settings.theme }
         if old?.hotkeyEnabled != settings.hotkeyEnabled || old?.hotkey != settings.hotkey {
             hotkeys.unregister(1)
             if settings.hotkeyEnabled, let hotkey = Hotkey(string: settings.hotkey) {

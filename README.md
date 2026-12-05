@@ -13,6 +13,25 @@ swift test               # SlovoCore
 Settings, including the DeepL key, are in `~/.config/slovo/config.json` (mode 600). `SLOVO_CONFIG` points
 to another file for manual checks.
 
+## Appearance
+
+Settings › Appearance picks System, Light or Dark and a theme, with BobukKit's presets and custom colors.
+The choice is saved in `config.json` as BobukKit's `ThemePaletteConfig`:
+
+```json
+"appearance": "dark",
+"theme": {
+  "light": { "preset": "nord", "panel": "#eceff4", "accent": "#5e81ac" },
+  "dark":  { "preset": "nord", "panel": "#2e3440", "accent": "#88c0d0" }
+}
+```
+
+`panel` and `accent` are required; `ink`, `muted`, `surface`, `border`, `selection`, `link`, `success` and
+`danger` are optional. Presets: amber (default), sage, ocean, clay, catppuccin, tokyo-night, kanagawa,
+everforest, rose-pine, flexoki, nord, dracula, gruvbox, solarized. A side with an invalid color falls back
+to Amber; a `theme` or `appearance` that does not parse is ignored, and the rest of the file still loads.
+Slovo watches `config.json`: hand edits apply at once.
+
 ## Keys
 
 | Key | Action |

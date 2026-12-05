@@ -1,3 +1,4 @@
+import BobukCore
 import Foundation
 
 /// `~/.config/slovo/config.json`. Missing keys take their defaults, so older files keep working.
@@ -11,6 +12,11 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
 
     public enum Pronunciation: String, Codable, Sendable {
         case american, british
+    }
+
+    /// The panel and Settings follow macOS, or stay light or dark.
+    public enum Appearance: String, Codable, Sendable, CaseIterable {
+        case system, light, dark
     }
 
     public enum LearnFront: String, Codable, Sendable {
@@ -35,6 +41,10 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
     public var deepLKey = ""
     /// When the panel opens after being closed this long, the field starts empty. 0: never.
     public var forgetAfterMinutes = 15
+    public var appearance = Appearance.system
+    /// BobukKit's `ThemePaletteConfig`: `{"light": {"preset": "amber", "panel": "#…", "accent": "#…", …}, "dark": {…}}`.
+    /// Settings › Appearance writes it; an invalid side falls back to Amber.
+    public var theme = ThemePaletteConfig(preset: .amber)
 
     public init() {}
 
@@ -58,5 +68,8 @@ public struct SlovoSettings: Codable, Equatable, Sendable {
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? d.launchAtLogin
         deepLKey = try c.decodeIfPresent(String.self, forKey: .deepLKey) ?? d.deepLKey
         forgetAfterMinutes = max(0, try c.decodeIfPresent(Int.self, forKey: .forgetAfterMinutes) ?? d.forgetAfterMinutes)
+        // A hand-edited theme that does not decode costs only the theme, not the whole file.
+        appearance = (try? c.decodeIfPresent(Appearance.self, forKey: .appearance)) ?? d.appearance
+        theme = (try? c.decodeIfPresent(ThemePaletteConfig.self, forKey: .theme)) ?? d.theme
     }
 }

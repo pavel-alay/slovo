@@ -1,4 +1,4 @@
-// The Settings window: DeepL key, opening and forgetting, Return, dictionary, learn and launch at login.
+// The Settings window: DeepL key, opening and forgetting, Return, dictionary, learn, appearance and launch at login.
 import AppKit
 import BobukCore
 import BobukSystem
@@ -8,10 +8,11 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var store: SettingsStore
-    let palette: PickerPalette
+    let theme: ThemeStore
     @State private var key = ""
     @State private var hotkeyText = ""
 
+    private var palette: PickerPalette { theme.pickerPalette }
     private var muted: Color { Color(nsColor: palette.secondary) }
 
     var body: some View {
@@ -80,6 +81,10 @@ struct SettingsView: View {
                         Button("Reveal in Finder") { store.revealLearnFile() }
                     }
                 }
+            }
+            Section("Appearance") {
+                // BobukKit's rows; AppDelegate copies the choice into config.json.
+                ThemeSettingsFormRows(theme: theme)
             }
             Section("System") {
                 Toggle("Launch at login", isOn: $store.settings.launchAtLogin)

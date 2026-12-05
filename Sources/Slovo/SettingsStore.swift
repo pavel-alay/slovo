@@ -1,6 +1,7 @@
 // The settings file (with the DeepL key) and the learn list.
 import AppKit
 import BobukCore
+import BobukSystem
 import SlovoCore
 
 @MainActor
@@ -22,6 +23,8 @@ final class SettingsStore: ObservableObject {
 
     private let store: JSONFileStore<SlovoSettings>
     let learnURL: URL
+    /// Hand edits of config.json and learn.csv apply at once. The folder is watched: saves replace the file.
+    private var watcher: FileWatcher?
 
     init() {
         store = JSONFileStore(url: Self.paths.config) { SlovoSettings() }
@@ -34,6 +37,23 @@ final class SettingsStore: ObservableObject {
             problem = error.localizedDescription
         }
         learnedFronts = LearnCSV.fronts(in: readLearn())
+        watcher = FileWatcher(folder: Self.paths.config.deletingLastPathComponent()) { [weak self] in
+            MainActor.assumeIsolated { self?.reload() }
+        }
+    }
+
+    /// Reads the files again; an unreadable config keeps the current settings and says why.
+    private func reload() {
+        switch store.load() {
+        case .loaded(let value), .recovered(let value, _):
+            if value != settings { settings = value }
+        case .missing:
+            break
+        case .unreadable(let error):
+            problem = error.localizedDescription
+        }
+        let fronts = LearnCSV.fronts(in: readLearn())
+        if fronts != learnedFronts { learnedFronts = fronts }
     }
 
     func setDeepLKey(_ key: String) {

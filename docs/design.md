@@ -20,6 +20,7 @@ Bundle id `by.alay.slovo`. Built on BobukKit, vendored in `Vendor/BobukKit`.
 | DeepL key | Entered in Settings, saved in `config.json` (mode 600). The Keychain may come back later. Keys ending in `:fx` use `api-free.deepl.com`, others `api.deepl.com`. |
 | Network | The standard URLSession flow, system proxy settings included. |
 | Launch at login | A setting, off by default. |
+| Appearance | `appearance` (system, light, dark) and `theme` (BobukKit `ThemePaletteConfig` and presets) in `config.json`, edited in Settings with BobukKit's `ThemeSettingsFormRows`. The `ThemeStore` mirrors the config both ways; `config.json` is watched, so hand edits apply at once. |
 
 ## Approach
 

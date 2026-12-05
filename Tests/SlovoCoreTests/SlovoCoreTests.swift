@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import BobukCore
 @testable import SlovoCore
 
 @Suite struct LanguageTests {
@@ -147,6 +148,26 @@ import Testing
         expected.returnAction = .paste
         #expect(s == expected)
         #expect(s.openOnReopen && !s.launchAtLogin && s.pronunciation == .american)
+    }
+}
+
+@Suite struct ThemeSettingsTests {
+    @Test func defaultsAndRoundTrip() throws {
+        let s = SlovoSettings()
+        #expect(s.appearance == .system)
+        #expect(s.theme == ThemePaletteConfig(preset: .amber))
+        var nord = s
+        nord.appearance = .dark
+        nord.theme = ThemePaletteConfig(preset: try #require(ThemePreset.named("nord")))
+        let back = try JSONDecoder().decode(SlovoSettings.self, from: JSONEncoder().encode(nord))
+        #expect(back == nord)
+    }
+
+    @Test func aBrokenThemeCostsOnlyTheTheme() throws {
+        let s = try JSONDecoder().decode(SlovoSettings.self, from: Data(#"{"appearance":"purple","theme":"nord","learnEnabled":true}"#.utf8))
+        #expect(s.appearance == .system)
+        #expect(s.theme == ThemePaletteConfig(preset: .amber))
+        #expect(s.learnEnabled)
     }
 }
 

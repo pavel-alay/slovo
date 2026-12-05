@@ -76,7 +76,7 @@ final class TranslatorPanel {
     }
 
     private func view() -> TranslatorView {
-        TranslatorView(model: model, store: store, palette: theme.pickerPalette, focusToken: focusToken,
+        TranslatorView(model: model, store: store, theme: theme, focusToken: focusToken,
                        actions: PanelActions(primary: { [weak self] in self?.returnKey(command: false) },
                                              secondary: { [weak self] in self?.returnKey(command: true) },
                                              close: { [weak self] in self?.close() },
