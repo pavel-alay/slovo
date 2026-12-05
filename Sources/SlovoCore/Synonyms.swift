@@ -34,21 +34,6 @@ public enum Synonyms {
         return distinct(words + usable.filter { $0.contains(" ") }, excluding: word, limit: limit)
     }
 
-    /// DeepL's context for the synonyms of `word`. Alone, "delivery" (of "pronunciation") becomes "dostawa"
-    /// (shipping); with the sense it becomes "wymawianie". `body`: the English dictionary entry, when there is one.
-    public static func context(word: String, body: String?) -> String {
-        var sense = (body ?? "").replacingOccurrences(of: "\n", with: " ")
-        if let end = sense.range(of: #"[:;]|\. "#, options: .regularExpression) { sense = String(sense[..<end.lowerBound]) }
-        sense = String(sense.prefix(160)).trimmingCharacters(in: .whitespaces)
-        let meaning = sense.isEmpty ? "" : " (\(sense))"
-        return "Synonyms of the English word \"\(word)\"\(meaning). Each text is one synonym, in this sense."
-    }
-
-    /// The translations DeepL really translated: with context it sometimes gives the English word back ("rush").
-    public static func translatedOnly(sources: [String], translations: [String]) -> [String] {
-        zip(sources, translations).filter { $0.lowercased() != $1.lowercased() }.map(\.1)
-    }
-
     /// Up to `limit` items, first ones first, without repeats (any case) or `excluding`.
     public static func distinct(_ items: [String], excluding: String, limit: Int) -> [String] {
         var seen: Set<String> = [excluding.lowercased()]

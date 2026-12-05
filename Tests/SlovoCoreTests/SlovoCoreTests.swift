@@ -160,20 +160,6 @@ import BobukCore
         #expect(Synonyms.parse(big, word: "big", limit: 10) == ["large", "sizeable", "substantial", "great", "of considerable size"])
     }
 
-    @Test func contextCarriesTheFirstSense() {
-        #expect(Synonyms.context(word: "pronunciation", body: "noun the way in which a word is pronounced: spelling does not")
-                == #"Synonyms of the English word "pronunciation" (noun the way in which a word is pronounced). Each text is one synonym, in this sense."#)
-        #expect(Synonyms.context(word: "receive", body: "verb [with object]\n1 be given something: she received")
-                == #"Synonyms of the English word "receive" (verb [with object] 1 be given something). Each text is one synonym, in this sense."#)
-        #expect(Synonyms.context(word: "cat", body: nil) == #"Synonyms of the English word "cat". Each text is one synonym, in this sense."#)
-        let r = DeepL.request(texts: ["x"], target: .pl, source: .en, key: "k", context: "a b")
-        #expect(String(decoding: r.httpBody ?? Data(), as: UTF8.self).hasSuffix("&context=a%20b"))
-    }
-
-    @Test func untranslatedSynonymsAreDropped() {
-        #expect(Synonyms.translatedOnly(sources: ["dart", "rush", "Get"], translations: ["мчаться", "rush", "get"]) == ["мчаться"])
-    }
-
     @Test func distinctKeepsOrder() {
         #expect(Synonyms.distinct(["otrzymać", "Otrzymać", "dostać", "receive", "", "odebrać."], excluding: "RECEIVE", limit: 5)
                 == ["otrzymać", "dostać", "odebrać"])

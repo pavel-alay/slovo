@@ -217,9 +217,8 @@ final class TranslatorModel: ObservableObject {
         synonyms = found
         let client = client
         let cache = synonymCache
-        let context = Synonyms.context(word: english, body: entries[.en]?.body)
-        async let polish = Self.translated(base, to: .pl, word: english, context: context, client: client, key: key, cache: cache)
-        async let russian = Self.translated(base, to: .ru, word: english, context: context, client: client, key: key, cache: cache)
+        async let polish = Self.translated(base, to: .pl, word: english, client: client, key: key, cache: cache)
+        async let russian = Self.translated(base, to: .ru, word: english, client: client, key: key, cache: cache)
         let results = await [(Language.pl, polish), (Language.ru, russian)]
         guard !Task.isCancelled else { return }
         for (language, list) in results {
@@ -231,11 +230,9 @@ final class TranslatorModel: ObservableObject {
     }
 
     /// DeepL's translations of the English synonyms, nil when the request fails.
-    private static func translated(_ base: [String], to language: Language, word: String, context: String,
-                                   client: DeepLClient, key: String, cache: [String: [String]]) async -> [String]? {
+    private static func translated(_ base: [String], to language: Language, word: String, client: DeepLClient,
+                                   key: String, cache: [String: [String]]) async -> [String]? {
         if let hit = cache["\(language.rawValue):\(word.lowercased())"] { return hit }
-        guard let translations = try? await client.translate(base, to: language, from: .en, key: key, context: context)
-        else { return nil }
-        return Synonyms.translatedOnly(sources: base, translations: translations)
+        return try? await client.translate(base, to: language, from: .en, key: key)
     }
 }

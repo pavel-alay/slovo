@@ -14,9 +14,8 @@ struct DeepLClient: Sendable {
     }
 
     /// Several texts in one request, answers in their order.
-    func translate(_ texts: [String], to target: Language, from source: Language?, key: String,
-                   context: String?) async throws -> [String] {
-        let request = DeepL.request(texts: texts, target: target, source: source, key: key, context: context)
+    func translate(_ texts: [String], to target: Language, from source: Language?, key: String) async throws -> [String] {
+        let request = DeepL.request(texts: texts, target: target, source: source, key: key)
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else { throw DeepL.failure(status: status, body: data) }
