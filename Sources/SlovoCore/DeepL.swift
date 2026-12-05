@@ -26,14 +26,17 @@ public enum DeepL {
         request(texts: [text], target: target, source: source, key: key)
     }
 
-    /// Several texts in one request (DeepL takes up to 50); the answer keeps their order.
-    public static func request(texts: [String], target: Language, source: Language?, key: String) -> URLRequest {
+    /// Several texts in one request (DeepL takes up to 50); the answer keeps their order. `context` steers
+    /// the meaning without being translated or billed.
+    public static func request(texts: [String], target: Language, source: Language?, key: String,
+                               context: String? = nil) -> URLRequest {
         var request = URLRequest(url: URL(string: "https://\(host(forKey: key))/v2/translate")!)
         request.httpMethod = "POST"
         request.setValue("DeepL-Auth-Key \(key)", forHTTPHeaderField: "Authorization")
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         var fields = texts.map { ("text", $0) } + [("target_lang", target.deepLTarget)]
         if let source { fields.append(("source_lang", source.rawValue)) }
+        if let context { fields.append(("context", context)) }
         request.httpBody = Data(fields.map { "\(encode($0.0))=\(encode($0.1))" }.joined(separator: "&").utf8)
         request.timeoutInterval = 15
         return request
