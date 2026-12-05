@@ -1,5 +1,6 @@
-// SLOVO_MEMORY_CHECK=<word,word,…>: translate each with the real panel placed off screen (never key, never
-// active), print the footprint after each step and quit. Use with SLOVO_CONFIG.
+// SLOVO_MEMORY_CHECK=<word,word,…>: put each into the real panel's field (on screen at 2% opacity,
+// click-through, never key or active), print the footprint after each step and quit. Use with
+// SLOVO_CONFIG; `"engine": "mock"` there needs no key.
 import AppKit
 import BobukUI
 import SwiftUI
@@ -24,9 +25,7 @@ enum MemoryCheck {
             try? await Task.sleep(for: .milliseconds(300))
             MemoryLog.note("panel shown")
             for word in text.split(separator: ",").map(String.init) {
-                panel.model.text = ""
-                panel.typeForCheck(word)
-                MemoryLog.note("'\(word)' typed (field: '\(panel.model.text)')")
+                panel.model.text = word
                 try? await Task.sleep(for: .seconds(2))
                 MemoryLog.note("'\(word)' shown")
             }

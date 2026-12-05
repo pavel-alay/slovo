@@ -54,28 +54,14 @@ final class TranslatorPanel {
         let panel = panel ?? makePanel()
         panel.onDismiss = nil
         render()
-        panel.setFrame(NSRect(x: -20000, y: -20000, width: currentWidth, height: 300), display: false)
-        panel.orderBack(nil)
+        // On screen but almost transparent and click-through: macOS draws and animates it like a visible
+        // panel (an off-screen one counts as hidden), and it never takes keys or clicks.
+        let screen = NSScreen.main?.visibleFrame ?? .zero
+        panel.setFrame(NSRect(x: screen.minX, y: screen.minY, width: currentWidth, height: 300), display: false)
+        panel.alphaValue = 0.02
+        panel.ignoresMouseEvents = true
+        panel.orderFrontRegardless()
         refit()
-    }
-
-    /// For MemoryCheck: key events sent to this panel only (never system-wide), as if typed into the field.
-    func typeForCheck(_ text: String) {
-        guard let panel, let hosting else { return }
-        func field(in view: NSView) -> NSTextField? {
-            view.subviews.lazy.compactMap { ($0 as? NSTextField) ?? field(in: $0) }.first
-        }
-        panel.makeKey()
-        if let field = field(in: hosting) { panel.makeFirstResponder(field) }
-        for character in text.map(String.init) {
-            for type in [NSEvent.EventType.keyDown, .keyUp] {
-                guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: 0,
-                                                   windowNumber: panel.windowNumber, context: nil, characters: character,
-                                                   charactersIgnoringModifiers: character, isARepeat: false, keyCode: 0)
-                else { continue }
-                panel.sendEvent(event)
-            }
-        }
     }
 
     func close() {

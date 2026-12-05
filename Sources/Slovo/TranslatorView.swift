@@ -51,7 +51,21 @@ struct TranslatorView: View {
         .frame(width: model.showsDetail ? Self.wideWidth : Self.width)
         .foregroundStyle(ink)
         .padding(.top, PickerMetrics.accentHeight)
-        .pickerPanel(palette: palette)
+        .background(surface)
+        .clipShape(RoundedRectangle(cornerRadius: PickerMetrics.panelRadius))
+    }
+
+    /// BobukKit's `pickerPanel` look (surface, accent rule, border) drawn by SwiftUI. Its NSView surface made
+    /// macOS start the GPU renderer on the first resize, which loads a ~190 MB shader archive: the footprint
+    /// went from 20 to 130 MB on the first translation.
+    private var surface: some View {
+        let shape = RoundedRectangle(cornerRadius: PickerMetrics.panelRadius)
+        return ZStack(alignment: .top) {
+            shape.fill(Color(nsColor: palette.surface))
+            Rectangle().fill(accent).frame(height: PickerMetrics.accentHeight)
+            shape.inset(by: PickerMetrics.borderWidth / 2)
+                .stroke(Color(nsColor: palette.border), lineWidth: PickerMetrics.borderWidth)
+        }
     }
 
     @ViewBuilder private var content: some View {

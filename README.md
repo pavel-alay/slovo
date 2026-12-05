@@ -20,9 +20,11 @@ to another file for manual checks.
 - `"engine": "mock"` translates from a small built-in word table (cat, word, house, run, pronunciation, …;
   anything else comes back as `[PL] text`): no key, no network, no quota. For tests.
 
-`SLOVO_CONFIG=/tmp/x/config.json SLOVO_MEMORY_CHECK="kot,run" .build/release/Slovo` types the words into
-the real panel off screen (never key or active) and prints the footprint after each step. In normal use
-the footprint is logged under the `memory` category.
+Memory check: with `{"engine": "mock"}` in a temporary config,
+`SLOVO_CONFIG=/tmp/x/config.json SLOVO_MEMORY_CHECK="kot,run" .build/release/Slovo` puts each word into the
+real panel (on screen at 2% opacity, click-through, never key or active) and prints the footprint after each
+step. `SLOVO_MEMORY_PAUSE="DeepL answered"` holds it there for 15 s, for `heap`, `vmmap` or `malloc_history`.
+In normal use the footprint is logged under the `memory` category.
 
 ## Appearance
 
