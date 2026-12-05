@@ -77,7 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = "Sł"
-        item.button?.font = .monospacedSystemFont(ofSize: 12, weight: .bold)
+        // The app icon's monogram: SF Pro Rounded Heavy.
+        let base = NSFont.systemFont(ofSize: 13, weight: .heavy)
+        item.button?.font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 13) } ?? base
         item.button?.setAccessibilityLabel("Slovo")
         item.button?.target = self
         item.button?.action = #selector(statusClicked(_:))
