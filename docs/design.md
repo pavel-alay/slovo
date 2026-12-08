@@ -39,6 +39,8 @@ Considered and dropped:
 
 ## Panel
 
+<img src="images/panel.png" width="686" alt="The empty panel: the text field and the shortcut footer">
+
 Top to bottom:
 
 1. The text field (`PickerSearchField`), with the last text selected.
@@ -50,6 +52,8 @@ Top to bottom:
    For long text (any row over 100 characters) the detail pane shows the selected row in full. ⌘D toggles the pane.
    The pane is always 280 points tall, whatever the entry; longer entries scroll.
 5. `ShortcutFooter`: ↩ copy, ⌘↩ paste, ⌘1 EN ⌘2 PL ⌘3 RU, ⇥ take layout fix / correction, ⌘L learn (when learn is on), ⌘D details, ⌘↑ ⌘↓ scroll details, ⌘, settings.
+
+<img src="images/layout-fix-word.png" width="946" alt="All parts at once: the Layout line, three rows with synonyms, the detail pane and the footer">
 
 Esc, ⌘W, a click in another app and ⌘⇥ close the panel; the text stays for the next open. Slovo is the active app
 while the panel is open, so another app's panel (Clipbawd, a launcher's menu) can take the keyboard for a while:

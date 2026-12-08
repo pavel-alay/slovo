@@ -3,6 +3,8 @@
 A macOS menu bar app that translates between English, Polish and Russian through DeepL while you type.
 Built on BobukKit. The design and its decisions are in [docs/design.md](docs/design.md).
 
+<img src="docs/images/dictionary.png" width="946" alt="Slovo translating the Polish word słowo into English and Russian, with synonyms and the English dictionary entry">
+
 ## Build
 
 ```sh
@@ -75,6 +77,8 @@ Text typed while the wrong layout was active ("ghbdtn" for "привет", "ыф
 word by word. It follows the base detector of [keyswitch](https://github.com/olegius88/keyswitch),
 without its statistical models.
 
+<img src="docs/images/layout-fix-phrase.png" width="686" alt="руддщ цщкдв typed on the Russian layout, fixed to hello world and translated">
+
 - **Layouts.** The layouts enabled in System Settings › Keyboard › Input Sources, read again each time
   the panel opens. For each one Slovo asks macOS (`UCKeyTranslate`) what every key of the main block gives,
   unmodified, with Shift, with Option and with both. QWERTY, Colemak, Dvorak, ЙЦУКЕН (Russian - PC or
@@ -135,6 +139,8 @@ Each row that holds a single word gets an entry from a macOS dictionary of its l
 shows the entry of the selected row. When one typed word becomes an English phrase ("теряем" → "we lose"), the
 English row gets the entry of the phrase's only content word ("lose"), as for synonyms below; a learned card then
 has no pronunciation, which would not fit the phrase.
+
+<img src="docs/images/layout-fix-word.png" width="946" alt="еуые fixed to test, with the Polish row selected and its Uniwersalny słownik języka polskiego entry">
 
 | Language | Dictionary, then the fallback |
 |---|---|
